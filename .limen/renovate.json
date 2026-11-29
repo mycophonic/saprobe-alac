@@ -7,7 +7,7 @@
     "minimumReleaseAge: supply-chain cooldown before proposing a bump; doubles as protection against a release tag whose assets are not uploaded yet.",
     "packageRules, golang/go: no cooldown. The Go toolchain is each repository's own pin so that a standard-library fix reaches it without a limen release, and a Go patch release is that fix; three days of cooldown would be three days of red security lanes. Go's releases are not pulled or re-uploaded the way the cooldown guards against.",
     "packageRules, rust-toolchain: no cooldown, for golang/go's reason. rust-toolchain.toml's channel is each repository's own exact pin (book/rust.md), and a Rust point release is the compiler and standard-library fix the pin exists to receive without delay. The manager reads a pinned version alone, never a channel name, so a bump moves the exact version; ungrouped, as a toolchain bump is its own reviewed change, named in its pull request.",
-    "packageRules, own releases: the cooldown guards against third parties (a tag whose assets are still uploading, a release pulled the next day). A release cut by one of our organizations carries no risk we do not already own, and its assets are published by the release workflow within minutes \u2014 so farcloser, forkcloser and mycophonic packages, in aqua's owner/repo form and Go's github.com/owner/repo form alike, are proposed as soon as they exist. A repository that wants the cooldown back on one of them adds a later packageRule in its own renovate.json; rules merge in order and the last match wins.",
+    "packageRules, own releases: the cooldown guards against third parties (a tag whose assets are still uploading, a release pulled the next day). A release cut by one of our organizations carries no risk we do not already own, and its assets are published by the release workflow within minutes \u2014 so duncanite, farcloser, forkcloser, mycophonic and packcloser packages, in aqua's owner/repo form and Go's github.com/owner/repo form alike, are proposed as soon as they exist. A repository that wants the cooldown back on one of them adds a later packageRule in its own renovate.json; rules merge in order and the last match wins.",
     "rebaseWhen behind-base-branch: a Renovate branch is rebased whenever main moves. The default, auto, rebases only on a conflict here, since the rulesets do not require a branch to be up to date, so a pull request gone red from a bug since fixed on main stayed red at its stale head until someone ticked its dashboard checkbox. The cost, per main commit per open Renovate pull request: a CI run on the rebase, the checksum workflow's re-converge, and a CI run on that, which the groups keep to a few pull requests per repository. The converge commits do not stop the rebase: each repository's renovate.json lists the bots that make them in gitIgnoredAuthors (the renovate rule keeps it so). A rebase is a push, and the rulesets dismiss a stale approval on push, so a rebase after the reviewing session's approval costs a re-approval at the new head, accepted: an approval covers one head, and Renovate re-arms auto-merge after the rebase.",
     "automerge, platformAutomerge: Renovate arms GitHub's auto-merge on every pull request it opens, and GitHub merges it the moment the ruleset is satisfied: one approval, gate and security green. The approval is the decision, so the reviewing session's approval is the only gate a Renovate bump waits on; nobody clicks merge. platformAutomerge keeps the merge GitHub's (Renovate re-arms it after each rebase), automergeType pr keeps it a pull request a reviewer sees, and automergeStrategy merge-commit is the method the signatures rule relies on, the branch's commits landing verbatim. The checksum workflow's converge commit lands before the approval, since the reviewer approves the converged head.",
     "dependencyDashboard: the one issue Renovate keeps open on every repository it processes, updates pending or not. `limen github check` reads it as the proof that Renovate is running at all (it skips forks by default, before any preset resolves, and every configuration check stays green while it does). Stated explicitly, like vulnerabilityAlerts, so a project cannot switch it off and defeat the check unseen.",
@@ -92,7 +92,7 @@
   "packageRules": [
     {
       "matchDepNames": [
-        "/^(github\\.com/)?(farcloser|forkcloser|mycophonic)/[^/]+$/"
+        "/^(github\\.com/)?(duncanite|farcloser|forkcloser|mycophonic|packcloser)/[^/]+$/"
       ],
       "minimumReleaseAge": "0 days"
     },
@@ -158,7 +158,7 @@
         ".limen/hermetic.yaml"
       ],
       "matchDepNames": [
-        "!/^(github\\.com/)?(farcloser|forkcloser|mycophonic)/[^/]+$/"
+        "!/^(github\\.com/)?(duncanite|farcloser|forkcloser|mycophonic|packcloser)/[^/]+$/"
       ],
       "groupName": "aqua tools"
     },
@@ -184,7 +184,7 @@
         "digest"
       ],
       "matchDepNames": [
-        "!/^(github\\.com/)?(farcloser|forkcloser|mycophonic)/[^/]+$/"
+        "!/^(github\\.com/)?(duncanite|farcloser|forkcloser|mycophonic|packcloser)/[^/]+$/"
       ],
       "groupName": "go modules"
     },
@@ -216,7 +216,7 @@
         "github-tags"
       ],
       "matchDepNames": [
-        "/^(farcloser|forkcloser|mycophonic)/[^/]+$/"
+        "/^(duncanite|farcloser|forkcloser|mycophonic|packcloser)/[^/]+$/"
       ],
       "matchCurrentValue": "/^v\\d+\\.\\d+\\.\\d+(\\.\\d+)?(-[0-9A-Za-z.-]+)?$/",
       "versioning": "regex:^v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)(?:\\.(?<build>\\d+))?(?:-(?<prerelease>[0-9A-Za-z.-]+))?$"
