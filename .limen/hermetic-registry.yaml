@@ -639,18 +639,20 @@ packages:
           - https://token.actions.githubusercontent.com
     supported_envs:
       - darwin/arm64
-  # curl: forkcloser's first-party build with dependable TLS 1.3, so a recipe
+  # curl: our first-party build with dependable TLS 1.3, so a recipe
   # or script that fetches by hand runs the pinned curl from the hermetic PATH
   # instead of whatever the machine or runner ships. Verified two ways on
   # install: the committed checksum, and GitHub's artifact attestation for the
   # release workflow — a plain checksum pin would discard the guarantee this
   # build exists to give. The binary sits in a versioned directory inside the
-  # archive; on windows it is curl.exe with curl-ca-bundle.crt beside it. No
-  # darwin/amd64: Intel Mac support was dropped upstream.
+  # archive; on windows it is curl.exe. No darwin/amd64: Intel Mac support was
+  # dropped upstream. The releases before v8.23.0.4 were cut under
+  # forkcloser/curl and verify nowhere since the repository moved: GitHub
+  # answers a repository-scoped attestation lookup with 404 after a transfer.
   - type: github_release
-    repo_owner: forkcloser
+    repo_owner: packcloser
     repo_name: curl
-    description: curl with dependable TLS 1.3, first-party build (forkcloser/curl)
+    description: curl with dependable TLS 1.3, first-party build (packcloser/curl)
     asset: curl_{{trimV .Version}}_{{.OS}}_{{.Arch}}.tar.gz
     format: tar.gz
     files:
@@ -666,7 +668,7 @@ packages:
       asset: checksums.txt
       algorithm: sha256
     github_artifact_attestations:
-      signer_workflow: forkcloser/curl/.github/workflows/release.yaml
+      signer_workflow: packcloser/curl/.github/workflows/release.yaml
     supported_envs:
       - darwin/arm64
       - linux

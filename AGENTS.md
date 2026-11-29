@@ -67,16 +67,21 @@ chapter; the procedure is limen's `skills/contribute`.
   message, round after round, until settled, and then tells the project-manager session
   `reviewed: <org/repo> <branch> <head sha>`. A commit after that is a new review: the same
   exchange, a new sha. Review discussion lives in the sessions, never on the pull request.
-  A trivial documentation-only change (a typo, a wrap, a stale link, prose with nothing
-  decided in it), and a pull request that only bumps dependencies, go to the project-manager
-  session instead, which reviews, logs and arms them; anything else touching code,
-  configuration, workflows or tests, and any documentation change that is not trivial, goes
-  to the reviewing session. In doubt, the reviewing session.
+- **Who reviews goes by what a mistake would cost and what it takes to verify, never by the
+  change's label.** The project-manager session takes a change it can verify itself, or one
+  in which a mistake would cost little: documentation it can check against the tree, a small
+  mechanical change, comments, a pull request that only bumps dependencies. It reads it in
+  the same exchange, to the same bar, logs it and arms it. The reviewing session is kept for
+  what is both hard to establish and costly when wrong: deep code, an optimization, an API
+  change with wide ramifications. These are examples, not the bar: you and the project
+  manager judge. A line that states a fact about an artifact or a mechanism (a release, a
+  signature, a command's behaviour) is a claim the project manager verifies; one it cannot
+  verify itself goes to the reviewing session.
 - **Open the pull request at the reviewed head, bind it, babysit it.** Push, open the pull
   request, bind it in your own PR pane, and own it to green: a red that needs a redesign
-  goes back to the reviewing session; an environmental red (a links 503, a known flake) gets
-  the reviewing session's `bypass-safe: <org/repo> <branch> <sha> <run URL>` line to the
-  project manager. You message nobody about the pull request: the project manager finds it
+  is a new head and a new review, routed as any change; an environmental red (a links 503,
+  a known flake) gets a `bypass-safe: <org/repo> <branch> <sha> <run URL>` line from the
+  session that reviewed the head, the project manager's own when it did. You message nobody about the pull request: the project manager finds it
   on GitHub itself, matches the branch and head against its ledger, arms GitHub's
   auto-merge — the author never does — and binds the pull request as the human's approval
   queue, or refuses it as `UNREVIEWED:`. The human approves on GitHub; auto-merge merges. A
@@ -89,16 +94,24 @@ chapter; the procedure is limen's `skills/contribute`.
   and the exclusion that runs farclauder outside it matches the call's text, which the `~`
   form does not (the book's
   [identity](https://github.com/farcloser/limen/blob/main/book/identity.md)).
-- **A native stack** is reviewed and opened layer by layer the same way; the project
-  manager merges it from the top once every layer is approved, never from the middle. A
-  lower layer merged alone comes back rebased and signed by GitHub, which `lint commits`
-  rejects.
+- **A stack is GitHub's native stack, made with `gh stack`** and nothing else: `gh stack
+  init <bottom> … <top>` then `gh stack submit --auto` for branches with no pull request
+  yet, run from the top layer's worktree; `gh stack link <lower pr> <upper pr>` for pull
+  requests already open. `submit` opens drafts whose title and body are the tool's, its
+  banner included: each gets its own with `gh pr edit`, then `gh pr ready`. A pull request
+  opened by hand on another's branch, and one on `main` that carries another open pull
+  request's commits, are not stacks, and the project manager refuses both. Each layer is
+  reviewed the same way as any change; the project manager merges the stack from the top
+  once every layer is approved, never from the middle. A lower layer merged alone comes
+  back rebased and signed by GitHub, which `lint commits` rejects.
 - **Not yours to do:** merge by hand, push to `main` (but for the empty `Birth` commit that
   creates it on a new repository, the book's
   [creating a repository](https://github.com/farcloser/limen/blob/main/book/github.md#creating-a-repository)),
-  force-push a shared branch, tag a release. A release waits for an empty queue: no tag
-  while a pull request is open, a bot's included, unless the human parks it by number for
-  that tag (`PARKED_PRS`).
+  force-push a shared branch, tag a release, close a pull request that is not yours. A
+  release waits for an empty queue: no tag while a pull request is open, a bot's included,
+  unless the human parks it by number for that tag (`PARKED_PRS`). Your own pull request
+  you close when a later change of yours replaces it or makes it moot, with a comment
+  linking what did.
 
 ## Scope
 
@@ -112,9 +125,10 @@ chapter; the procedure is limen's `skills/contribute`.
   its root cause and its fix at once, in a pull request of its own: by whoever noticed it,
   or by the owning session when it is another repository's. The rerun found the flake; it
   did not fix it. The exceptions are flakes whose cause is known and whose fix was
-  declined, documented as such in the book's known upstream bugs (windows-11-arm's silent
-  exit 4 or 127, an aqua download that stalls with no timeout, a GitHub 503 on a link that
-  outlasts the links lane's re-check): each is rerun, and named.
+  declined or is not ours to make, documented as such in the book's known upstream bugs
+  (windows-11-arm's silent exit 4 or 127, an aqua download that stalls with no timeout, a
+  GitHub 503 on a link that outlasts the links lane's re-check, a macOS job GitHub cancels
+  for want of a runner): each is rerun, and named.
 - **Doctrine can lose the argument, never silently.** A fix that cuts against the book is
   named as such and argued; it is decided, not discovered.
 - **Broken tooling is reported, never worked around in silence.** The rig — limen, the
@@ -135,6 +149,9 @@ chapter; the procedure is limen's `skills/contribute`.
 - **Read what the work needs, never the whole disk.** A targeted read outside the
   repositories is fine when the work calls for it; a filesystem-wide walk is not: no
   `find /`, `find ~`, disk-wide `mdfind`, or recursive grep over `/` or `~`.
+- **Never drive another application.** No Apple Events from a session (`osascript`,
+  AppleScript, System Events, `open -a`, accessibility or screen scripting) unless the
+  human said so for that task: the consent prompt lands on the human's screen.
 
 ## Communication
 
@@ -204,6 +221,12 @@ chapter; the procedure is limen's `skills/contribute`.
   a say in the owner's tests. The provider knows nothing of its consumers: what one needs
   is offered as a property of the contract any consumer can use, never as that consumer's
   name, path or variable in the provider.
+- **No duct tape over a defect of our own.** Never work around, absorb or handle in one of
+  our systems a bug or a broken behaviour of another of ours: it is fixed where it is, on
+  the spot, by you when the repository is yours and by its owning session, told at once,
+  when it is not. The one workaround tolerated is for a hard dependency on an upstream we
+  do not want to fork, and it goes in the book's
+  [known upstream bugs](https://github.com/farcloser/limen/blob/main/book/upstream.md).
 - **Tests are black-box, never bought with indirection.** External test package
   (`package foo_test`), no reach into private state, and no interface, function field, or
   other indirection in production code whose only purpose is a test's fake: that is bad
