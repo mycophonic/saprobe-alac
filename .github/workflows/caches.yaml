@@ -34,7 +34,7 @@ concurrency:
 
 jobs:
   prune:
-    uses: farcloser/limen/.github/workflows/limen-caches.yaml@4536c5529389c0a19c242345abbb2787a0a6ee8a # v0.32.0
+    uses: farcloser/limen/.github/workflows/limen-caches.yaml@a3f64b57f713fc9f1b695b4e729a5b6beba86f60 # v0.33.0
     permissions:
       # Listing and deleting caches is an Actions write.
       actions: write
