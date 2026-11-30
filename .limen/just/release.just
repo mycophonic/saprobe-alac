@@ -150,6 +150,14 @@ release *args:
                 echo "--ci is the workflow half — locally, 'just do release <tag>' cuts the tag CI releases." >&2
                 exit 1
             fi
+            # It publishes, and the push of a tag is the one event that does:
+            # a run someone starts by hand is a dry run whatever ref it is
+            # started on, a tag included, and a workflow that forgot to say so
+            # is stopped here. A reusable lane reads its caller's event.
+            if [ "${GITHUB_EVENT_NAME:-}" != push ] || [ "${GITHUB_REF_TYPE:-}" != tag ]; then
+                echo "--ci publishes, and only the push of a tag does: this run is '${GITHUB_EVENT_NAME:-}' on ${GITHUB_REF_TYPE:-no ref} '${GITHUB_REF_NAME:-}'." >&2
+                exit 1
+            fi
             if [ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]; then
                 echo "no OIDC token available — the workflow needs 'id-token: write' for keyless signing." >&2
                 exit 1
@@ -262,3 +270,110 @@ release-sign file bundle:
         [ "$attempt" -lt 3 ] || { echo "release-sign: $file could not be signed" >&2; exit 1; }
         sleep $((attempt * 15))
     done
+
+# The matrix lane's plan (limen-release-matrix.yaml, book/releasing.md): a
+# project whose release is built on several runners says which in its own
+# `release-plan` recipe, and this holds what that prints to the shape the lane
+# reads, then prints it back on one line. A leg is a name the project's
+# recipes are handed back and a runner; the name also names the leg's assets
+# between jobs, hence its alphabet. A runner is one image at a version, as
+# every canonical workflow names its own: `-latest` moves under a release,
+# at the end of a label (ubuntu-latest) or inside it (macos-latest-xlarge).
+[doc("The legs of a release built on several runners: the project's `release-plan`, held to the lane's shape")]
+[positional-arguments]
+release-legs *args:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    printed="$(just release-plan "$@")"
+    refuse() {
+        echo "release-plan: $1" >&2
+        echo 'the shape is {"build": [{"leg": "<name>", "runner": "<image>"}, ...], "smoke": [...]}; it printed:' >&2
+        printf '%s\n' "$printed" >&2
+        exit 1
+    }
+    # One document, and that one judged: handed several, jq judges each and
+    # answers for the last, so a plan printed ahead of another would pass
+    # unread.
+    plan="$(printf '%s\n' "$printed" |
+        jq --binary --slurp --compact-output 'if length == 1 then .[0] else error("not one document") end' 2> /dev/null)" ||
+        refuse "what it prints is not one JSON document"
+    holds() { printf '%s\n' "$plan" | jq --exit-status "$@" > /dev/null 2>&1; }
+    # One list of the plan, held to a filter; its name reaches jq as data.
+    within() { printf '%s\n' "$plan" | list="$1" jq '.[env.list]' | jq --exit-status "$2" > /dev/null 2>&1; }
+    holds 'type == "object" and (keys | sort) == ["build", "smoke"]' ||
+        refuse 'it prints one object with two keys, "build" and "smoke"'
+    # The names are held from their first character to their last, \A to \z:
+    # `$` would take a name that ends in a newline.
+    for list in build smoke; do
+        within "$list" 'type == "array" and
+            all(.[]; type == "object" and (keys | sort) == ["leg", "runner"] and
+                (.leg | type) == "string" and (.runner | type) == "string")' ||
+            refuse "\"$list\" is a list of legs, each a \"leg\" and a \"runner\" and nothing else"
+        within "$list" 'all(.[]; .leg | test("\\A[a-z0-9][a-z0-9._-]{0,63}\\z"))' ||
+            refuse "a leg of \"$list\" is not a name of at most 64 of a-z, 0-9, '.', '_' and '-', the first a letter or a digit"
+        within "$list" 'all(.[]; .runner | test("\\A[a-z0-9][a-z0-9._-]*\\z") and (test("-latest(-|\\z)") | not))' ||
+            refuse "a runner of \"$list\" is not one image at a version (ubuntu-24.04; never -latest, which moves under a release)"
+        within "$list" '(map(.leg) | unique | length) == length' ||
+            refuse "two legs of \"$list\" carry the same name"
+    done
+    holds '.build | length > 0' || refuse 'a release builds on at least one leg: "build" is empty'
+    printf '%s\n' "$plan" | jq --binary --compact-output '{build, smoke}'
+
+# The matrix lane's gathering: every build leg's assets, one directory a leg
+# under the leg's name, moved under .build/assets/, where .release-go.yaml and
+# the project's recipes read them. A name two legs wrote is refused, since
+# one would silently replace the other, and so are two names that differ by
+# case alone, which are one file on the volume of a macOS or a Windows leg.
+# Anything but a regular file is refused, a leg writing its assets flat, and
+# so is a hidden one, so that nothing a leg wrote is left behind unsaid.
+[doc("Gather the legs' assets (one directory a leg) under .build/assets/, refusing a name two legs wrote")]
+[positional-arguments]
+release-gather from:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    from="$1"
+    refuse() { echo "release-gather: $1" >&2; exit 1; }
+    [ -d "$from" ] || refuse "$from is not a directory"
+    mkdir -p .build/assets
+    shopt -s nullglob dotglob
+    already=(.build/assets/*)
+    [ "${#already[@]}" -eq 0 ] ||
+        refuse ".build/assets/ is not empty: the assets gathered are the legs' and nothing else"
+    # Who wrote what, a line an asset: the leg, a tab, the name in lower
+    # case. The name reaches awk through its environment, which reads it as
+    # it is: handed as a variable, a backslash in it would be an escape.
+    owners="$(mktemp "${TMPDIR:-/tmp}/release-gather.XXXXXX")"
+    trap 'rm -f "$owners"' EXIT
+    legs=0
+    for dir in "$from"/*; do
+        leg="${dir##*/}"
+        [ -d "$dir" ] && [ ! -L "$dir" ] ||
+            refuse "$leg is not a leg's directory: $from holds one directory a leg"
+        legs=$((legs + 1))
+        files=0
+        for file in "$dir"/*; do
+            name="${file##*/}"
+            [ -f "$file" ] && [ ! -L "$file" ] ||
+                refuse "$leg wrote $name, which is not a regular file: a leg writes its assets flat under .build/assets/"
+            case "$name" in
+                .*) refuse "$leg wrote $name, a hidden file: an asset has a name that shows" ;;
+            esac
+            folded="$(printf '%s' "$name" | tr '[:upper:]' '[:lower:]')"
+            other="$(folded="$folded" awk 'substr($0, index($0, "\t") + 1) == ENVIRON["folded"] { print substr($0, 1, index($0, "\t") - 1) }' "$owners")"
+            [ -z "$other" ] ||
+                refuse "$name is written by two legs, $other and $leg, or differs from the other's by case alone: one would replace the other"
+            # A string's comparison above, never a number's: awk compares two
+            # fields that look like numbers as numbers, and 1.0 and 1.00 are
+            # two assets. The volume's own word last, for whatever it folds
+            # beyond case.
+            [ ! -e ".build/assets/$name" ] && [ ! -L ".build/assets/$name" ] ||
+                refuse "$name, of $leg, is a name this volume already holds among the assets: one would replace the other"
+            printf '%s\t%s\n' "$leg" "$folded" >> "$owners"
+            mv "$file" ".build/assets/$name"
+            files=$((files + 1))
+        done
+        [ "$files" -gt 0 ] || refuse "$leg wrote no asset"
+    done
+    [ "$legs" -gt 0 ] || refuse "$from holds no leg's assets"
+    echo "gathered under .build/assets/:"
+    ls -1 .build/assets
