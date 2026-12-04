@@ -1,28 +1,28 @@
 {
   "checksums": [
     {
-      "id": "github_release/github.com/Tyrrrz/FFmpegBin/9.0.2/ffmpeg-linux-arm64.zip",
-      "checksum": "4D756CBAE5E3C4AF824956325F9D3FB5B624791AE692DC719703CF54991DC67B",
+      "id": "github_release/github.com/Tyrrrz/FFmpegBin/9.1/ffmpeg-linux-arm64.zip",
+      "checksum": "749FCE02858ECC92744CA20D0A4FAD70471A89207A5E9DD0DC9D544397B0668B",
       "algorithm": "sha256"
     },
     {
-      "id": "github_release/github.com/Tyrrrz/FFmpegBin/9.0.2/ffmpeg-linux-x64.zip",
-      "checksum": "2483332318255C1001FACBC6A6BF91941E5F35651BF8B7D4CFD768E1DA18567F",
+      "id": "github_release/github.com/Tyrrrz/FFmpegBin/9.1/ffmpeg-linux-x64.zip",
+      "checksum": "BAAC9138100D0B53E08C288D84ACD9DCF4DF3619D61DB9171AB73AC553510B25",
       "algorithm": "sha256"
     },
     {
-      "id": "github_release/github.com/Tyrrrz/FFmpegBin/9.0.2/ffmpeg-osx-arm64.zip",
-      "checksum": "7D22A2893CCD761C3B4214165975E306D6C85C1DE188F79F7E2723070C0006E4",
+      "id": "github_release/github.com/Tyrrrz/FFmpegBin/9.1/ffmpeg-osx-arm64.zip",
+      "checksum": "E22DE2BF6A30B68FBB919F8764A6D3F6648D46BE942417F07DA9B70D9A7ECADC",
       "algorithm": "sha256"
     },
     {
-      "id": "github_release/github.com/Tyrrrz/FFmpegBin/9.0.2/ffmpeg-windows-arm64.zip",
-      "checksum": "50A979047289C0B494AFBBDDB33C92FBBAB7864DCAED3C18C1581FB3F9098510",
+      "id": "github_release/github.com/Tyrrrz/FFmpegBin/9.1/ffmpeg-windows-arm64.zip",
+      "checksum": "91D07BC822C216F4F1506554A22F6A12C532A0CF626FFCF3FD3CB3FD627E9BD8",
       "algorithm": "sha256"
     },
     {
-      "id": "github_release/github.com/Tyrrrz/FFmpegBin/9.0.2/ffmpeg-windows-x64.zip",
-      "checksum": "BCC61C7027EEFBED7D87AF0A619CE8E6C4A5C5F8BB0D31A2ACEC8FE7ED749850",
+      "id": "github_release/github.com/Tyrrrz/FFmpegBin/9.1/ffmpeg-windows-x64.zip",
+      "checksum": "896EA92B579E5CD35E447C62B6F88300F81A53CE91DA638177BF8C7FDEF64523",
       "algorithm": "sha256"
     },
     {
