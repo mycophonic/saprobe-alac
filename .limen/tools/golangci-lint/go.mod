@@ -2,7 +2,7 @@
 // which a shared tools module could not promise (book/tooling.md).
 module github.com/mycophonic/saprobe-alac/tools/golangci-lint
 
-go 1.26.0
+go 1.27.0
 
 tool github.com/golangci/golangci-lint/v2/cmd/golangci-lint
 
