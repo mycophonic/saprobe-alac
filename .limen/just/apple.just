@@ -32,8 +32,8 @@ apple-verify-signed bundle:
     [ -e "$bundle" ] || fail "$bundle does not exist"
     codesign --verify --deep --strict "$bundle" || fail "the code signature of $bundle does not verify"
     details=$(codesign -d --verbose=2 "$bundle" 2>&1)
-    if printf '%s\n' "$details" | grep -q '^Authority=Developer ID Application'; then
-        printf '%s\n' "$details" | grep -q '^Timestamp=' || fail "the Developer ID signature of $bundle carries no timestamp"
+    if grep -q '^Authority=Developer ID Application' <<< "$details"; then
+        grep -q '^Timestamp=' <<< "$details" || fail "the Developer ID signature of $bundle carries no timestamp"
         echo "apple-verify-signed: $bundle is signed by Developer ID Application, timestamped"
     else
         if [ -n "${APPLE_SIGN_IDENTITY:-}" ] || [ "${GITHUB_REF_TYPE:-}" = tag ]; then
@@ -100,7 +100,7 @@ apple-notarize bundle:
     # anything else is a wait cut short, resumed on the same id.
     for attempt in 1 2 3 4 5; do
         waited=$(xcrun notarytool wait "$id" "${key[@]}" 2>&1 | tee /dev/stderr) && break
-        printf '%s\n' "$waited" | grep -q '^ *status: ' && break
+        grep -q '^ *status: ' <<< "$waited" && break
         [ "$attempt" -lt 5 ] || { echo "apple-notarize: submission $id did not finish processing" >&2; exit 1; }
         sleep $((attempt * 15))
     done
@@ -109,7 +109,7 @@ apple-notarize bundle:
         [ "$attempt" -lt 3 ] || { echo "apple-notarize: the status of submission $id could not be read" >&2; exit 1; }
         sleep $((attempt * 10))
     done
-    if ! printf '%s\n' "$info" | grep -q '^ *status: Accepted$'; then
+    if ! grep -q '^ *status: Accepted$' <<< "$info"; then
         echo "apple-notarize: Apple did not accept the submission $id" >&2
         xcrun notarytool log "$id" "${key[@]}" >&2 || true
         exit 1

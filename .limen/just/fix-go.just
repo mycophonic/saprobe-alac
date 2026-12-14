@@ -39,28 +39,28 @@ go_fixers := "wsl_v5,godot,tagalign,nolintlint"
 # runs and no other, since `go vet` honours neither the rendered lint
 # configuration nor `//nolint` and a fix must not fail on a finding lint
 # never reports (book/linting-go.md).
-code: (_banner "fix go" "go") (_go-tool "golangci-lint" "github.com/golangci/golangci-lint/v2/cmd/golangci-lint") _golangci-config (_per-platform go_modules_init + '; for module in "${modules[@]}"; do (cd "$module" && "$LIMEN_BUILD/tools/golangci-lint" run --fix --issues-exit-code 0 --enable-only ' + go_fixers + ' -c ' + golangci_config + ' ./...); done')
+code: (_banner "fix go" "go") (_go-tool "golangci-lint" "github.com/golangci/golangci-lint/v2/cmd/golangci-lint") _golangci-config _go-work (_per-platform go_modules_init + '; for module in "${modules[@]}"; do (cd -P "$module" && GOWORK=' + go_work + ' "$LIMEN_BUILD/tools/golangci-lint" run --fix --issues-exit-code 0 --enable-only ' + go_fixers + ' -c ' + golangci_config + ' ./...); done')
     #!/usr/bin/env bash
     set -euo pipefail
     # Every module the lint lane enters (go_modules_init in lib.just), each on its
     # own rendered configuration, as `lint go` checks it.
-    modules=(.); for d in cmd/*/; do [ -f "${d}go.mod" ] || continue; modules+=("${d%/}"); done
+    modules=(.); for d in cmd/*/ internal/*/; do [ -f "${d}go.mod" ] || continue; modules+=("${d%/}"); done
     for module in "${modules[@]}"; do
         config={{ golangci_config }}
         max=5
         pass=0
         # Check first: an already-formatted tree costs one --diff and no rewrite.
-        while ! (cd "$module" && "$LIMEN_BUILD/tools/golangci-lint" fmt --diff -c "$config" >/dev/null 2>&1); do
+        while ! (cd -P "$module" && "$LIMEN_BUILD/tools/golangci-lint" fmt --diff -c "$config" >/dev/null 2>&1); do
             pass=$((pass + 1))
             if [ "${pass}" -gt "${max}" ]; then
                 echo "formatters did not converge after ${max} passes in ${module} — they are fighting each other." >&2
                 echo "The residual diff below reverses on the next pass; fix the formatter config." >&2
-                (cd "$module" && "$LIMEN_BUILD/tools/golangci-lint" fmt --diff -c "$config" >&2) || true
+                (cd -P "$module" && "$LIMEN_BUILD/tools/golangci-lint" fmt --diff -c "$config" >&2) || true
                 exit 1
             fi
-            (cd "$module" && "$LIMEN_BUILD/tools/golangci-lint" fmt -c "$config")
+            (cd -P "$module" && "$LIMEN_BUILD/tools/golangci-lint" fmt -c "$config")
         done
-        if ! go -C "$module" vet -asmdecl -buildtag ./...; then
+        if ! GOWORK={{ go_work }} go -C "$module" vet -asmdecl -buildtag ./...; then
             echo "the fixers left ${module} not compiling: repair what they broke above, then run again." >&2
             exit 1
         fi
@@ -68,13 +68,29 @@ code: (_banner "fix go" "go") (_go-tool "golangci-lint" "github.com/golangci/gol
 
 # Tidy go.mod/go.sum, for every module (go_modules_init in lib.just), for
 # .limen/tools/ (the analyzers' module) and for each isolated tool module
-# (.limen/tools/<name>/go.mod, see _go-tool).
+# (.limen/tools/<name>/go.mod, see _go-tool). A test module gets the files
+# go_tidy_test_module computes: tidy with its parent from this tree, the
+# parent named nowhere in them.
 mod: (_banner "fix go" "mod")
     #!/usr/bin/env bash
     set -euo pipefail
-    modules=(.); for d in cmd/*/; do [ -f "${d}go.mod" ] || continue; modules+=("${d%/}"); done
+    {{ go_tidy_test_module }}
+    modules=(.); for d in cmd/*/ internal/*/; do [ -f "${d}go.mod" ] || continue; modules+=("${d%/}"); done
     for module in "${modules[@]}"; do
-        go -C "$module" mod tidy
+        case "$module" in
+            internal/*)
+                tidy_test_module "$module"
+                tidy="$LIMEN_BUILD/work/${module##*/}/tidy"
+                cmp -s "$tidy/go.mod" "$module/go.mod" || cp "$tidy/go.mod" "$module/go.mod"
+                # No go.sum is written for a module that needs none.
+                if [ -s "$tidy/go.sum" ] || [ -f "$module/go.sum" ]; then
+                    cmp -s "$tidy/go.sum" "$module/go.sum" || cp "$tidy/go.sum" "$module/go.sum"
+                fi
+                ;;
+            *)
+                go -C "$module" mod tidy
+                ;;
+        esac
     done
     go -C .limen/tools mod tidy
     for m in .limen/tools/*/go.mod; do

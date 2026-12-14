@@ -108,8 +108,14 @@ runs:
       run: |
         $ErrorActionPreference = 'Stop'
         Remove-Item "$env:LIMEN_BUILD/cache" -Force
+        # Only what attach made, a junction. Without a toolchain pin attach
+        # makes none of the three, and a directory of one of these names is
+        # the project's own (zig's caches, kept under LIMEN_BUILD): not this
+        # action's to remove, and Remove-Item fails on it where it is not
+        # empty.
         foreach ($d in 'rustup', 'cargo', 'zig') {
-          if (Test-Path "$env:LIMEN_BUILD/$d") { Remove-Item "$env:LIMEN_BUILD/$d" -Force }
+          $item = Get-Item -LiteralPath "$env:LIMEN_BUILD/$d" -Force -ErrorAction Ignore
+          if ($item -and $item.LinkType -eq 'Junction') { Remove-Item -LiteralPath $item.FullName -Force }
         }
         Dismount-DiskImage -ImagePath C:\vhd\cache.vhdx | Out-Null
 

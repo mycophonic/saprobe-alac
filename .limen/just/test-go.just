@@ -12,9 +12,14 @@ import 'lib.just'
 
 default: unit
 
-# `go test` runs through gotestsum (same exit semantics; GOTESTSUM_FORMAT picks
-# the output). -count=1 defeats the result cache. TEST_GO_TIMEOUT overrides the
-# timeout from the root .justfile.
+# `go test` runs through gotestsum (GOTESTSUM_FORMAT picks the output).
+# -count=1 defeats the result cache. TEST_GO_TIMEOUT overrides the timeout from
+# the root .justfile.
+#
+# gotestsum exits with `go test`'s status, and `go test` says ok for a test
+# binary that ended with status 0 before its tests did (a test that execs,
+# say): gotestsum counts those tests as failed and still exits 0. Its count is
+# the verdict, so every run carries the check below (book/upstream.md).
 #
 # A PASSING test's output is hidden twice over (go test drops it without -v;
 # gotestsum's default format hides it), so debug prints look like they never
@@ -22,6 +27,13 @@ default: unit
 #
 # CGO_ENABLED resolves through lib.just's go_cgo, so a cgo project tests the
 # artifact it ships; `race` forces 1 (the detector injects runtime/cgo).
+#
+# Every recipe runs the root module, then each test module
+# (internal/<name>/go.mod: the tests of its parent, kept in a module of their
+# own, book/testing-go.md), that one from inside it and in its workspace
+# (go_work and _go-work in lib.just). A command that is a module of its own
+# is on the list (go_modules_init) and is passed over: its tests are the
+# project's to run.
 
 # A compile that needs a generated input (an embedded build product, codegen)
 # gets it from the project's `_test-prepare` recipe in the root .justfile,
@@ -37,10 +49,19 @@ _prepare:
         just _test-prepare
     fi
 
+gotestsum_counted := '''--post-run-command "bash -c '[ \"\$TESTS_FAILED\" = 0 ] || { echo \"gotestsum counted \$TESTS_FAILED failed or unfinished test(s)\" >&2; exit 1; }'"'''
+
 # Unit tests.
-unit: (_banner "test go" "unit") _prepare (_go-tool "gotestsum" "gotest.tools/gotestsum")
-    CGO_ENABLED="{{ go_cgo }}" \
-        "$LIMEN_BUILD/tools/gotestsum" -- -count=1 -timeout "${TEST_GO_TIMEOUT:-10m}" ./...
+unit: (_banner "test go" "unit") _prepare (_go-tool "gotestsum" "gotest.tools/gotestsum") _go-work
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export CGO_ENABLED="{{ go_cgo }}"
+    modules=(.); for d in cmd/*/ internal/*/; do [ -f "${d}go.mod" ] || continue; modules+=("${d%/}"); done
+    for module in "${modules[@]}"; do
+        case "$module" in cmd/*) continue ;; esac
+        [ "$module" = . ] || echo "→ $module"
+        (cd -P "$module" && GOWORK={{ go_work }} "$LIMEN_BUILD/tools/gotestsum" {{ gotestsum_counted }} -- -count=1 -timeout "${TEST_GO_TIMEOUT:-10m}" ./...)
+    done
 
 # Unit tests under the race detector. External linkmode: the detector injects
 # runtime/cgo, and hardened CGO_CFLAGS make those objects reference libc
@@ -55,7 +76,7 @@ unit: (_banner "test go" "unit") _prepare (_go-tool "gotestsum" "gotest.tools/go
 # legs run the detector natively; any other probe failure is real. No go.mod
 # at all: says so and passes, like fuzz, since CI runs this in every
 # repository.
-race: (_banner "test go" "race") _prepare (_go-tool "gotestsum" "gotest.tools/gotestsum" "go.mod")
+race: (_banner "test go" "race") _prepare (_go-tool "gotestsum" "gotest.tools/gotestsum" "go.mod") _go-work
     #!/usr/bin/env bash
     set -euo pipefail
     if [ ! -f go.mod ]; then
@@ -64,14 +85,19 @@ race: (_banner "test go" "race") _prepare (_go-tool "gotestsum" "gotest.tools/go
     fi
     export CGO_ENABLED=1
     if ! probe="$(go build -race -o /dev/null unsafe 2>&1)"; then
-        if printf '%s\n' "$probe" | grep -q -- '-race is not supported'; then
+        if grep -q -- '-race is not supported' <<< "$probe"; then
             echo "race: SKIPPED — no race detector for $(go env GOOS)/$(go env GOARCH); ${probe}" >&2
             exit 0
         fi
         printf '%s\n' "$probe" >&2
         exit 1
     fi
-    "$LIMEN_BUILD/tools/gotestsum" -- -count=1 -timeout "${TEST_GO_TIMEOUT:-10m}" -ldflags=-linkmode=external -race ./...
+    modules=(.); for d in cmd/*/ internal/*/; do [ -f "${d}go.mod" ] || continue; modules+=("${d%/}"); done
+    for module in "${modules[@]}"; do
+        case "$module" in cmd/*) continue ;; esac
+        [ "$module" = . ] || echo "→ $module"
+        (cd -P "$module" && GOWORK={{ go_work }} "$LIMEN_BUILD/tools/gotestsum" {{ gotestsum_counted }} -- -count=1 -timeout "${TEST_GO_TIMEOUT:-10m}" -ldflags=-linkmode=external -race ./...)
+    done
 
 # Every Fuzz* target for a short budget (TEST_GO_FUZZ_TIME, default 10s).
 # Driven by `go test -fuzz`, one target per invocation — only that build
@@ -103,7 +129,7 @@ race: (_banner "test go" "race") _prepare (_go-tool "gotestsum" "gotest.tools/go
 # library again, `runtime` with it, which holds more than a limit set low
 # for a small target allows. The binary is then started as `go test` starts
 # it, in the package's directory, with the corpus cache `go test` gives it.
-fuzz: (_banner "test go" "fuzz") _prepare
+fuzz: (_banner "test go" "fuzz") _prepare _go-work
     #!/usr/bin/env bash
     set -euo pipefail
     if [ ! -f go.mod ]; then
@@ -142,61 +168,89 @@ fuzz: (_banner "test go" "fuzz") _prepare
     built=0
     # Where `go test -fuzz` keeps what it found for a package, by import path.
     corpus="$(go env GOCACHE)/fuzz"
-    # Listed in a statement of its own: a `go list` that fails inside the
-    # loop's own substitution lists nothing, and the lane would pass on "no
-    # Fuzz* targets".
-    packages=$(go list ./...)
-    for pkg in $packages; do
-        targets=$(go test -count=1 -run '^$' -list '^Fuzz' "$pkg" | grep '^Fuzz' || true)
-        [ -n "$targets" ] || continue
-        dir=$(go list -f '{{{{.Dir}}' "$pkg")
-        # The package's fuzz binary, built once for its targets.
-        built=$((built + 1))
-        binary="$LIMEN_BUILD/fuzz/$built/fuzz.test"
-        mkdir -p "${binary%/*}"
-        go test -c -fuzz '^Fuzz' -o "$binary" "$pkg"
-        for target in $targets; do
-            found=1
-            echo "fuzzing $pkg $target for $fuzztime"
-            before=$(crashers "$dir/testdata/fuzz/$target")
-            ok=0
-            for attempt in 1 2; do
-                if ${LIMEN_BIN:-limen} guard -memory "$memory" -dir "$dir" -- \
-                    "$binary" -test.paniconexit0 -test.fuzzcachedir="$corpus/$pkg" \
-                    -test.count=1 -test.timeout="${TEST_GO_TIMEOUT:-10m}" -test.parallel="$workers" \
-                    -test.run="^${target}\$" -test.fuzz="^${target}\$" -test.fuzztime="$fuzztime"; then
-                    ok=1
-                    break
+    # The root, then each test module, from inside it: a target's corpus is
+    # beside its package, and the test module builds in its workspace alone.
+    root=$(pwd -P)
+    modules=(.); for d in cmd/*/ internal/*/; do [ -f "${d}go.mod" ] || continue; modules+=("${d%/}"); done
+    for module in "${modules[@]}"; do
+        case "$module" in cmd/*) continue ;; esac
+        cd "$root/$module"
+        GOWORK={{ go_work }}
+        export GOWORK
+        # Listed in a statement of its own: a `go list` that fails inside the
+        # loop's own substitution lists nothing, and the lane would pass on "no
+        # Fuzz* targets".
+        packages=$(go list ./...)
+        for pkg in $packages; do
+            targets=$(go test -count=1 -run '^$' -list '^Fuzz' "$pkg" | grep '^Fuzz' || true)
+            [ -n "$targets" ] || continue
+            dir=$(go list -f '{{{{.Dir}}' "$pkg")
+            # The package's fuzz binary, built once for its targets.
+            built=$((built + 1))
+            binary="$LIMEN_BUILD/fuzz/$built/fuzz.test"
+            mkdir -p "${binary%/*}"
+            go test -c -fuzz '^Fuzz' -o "$binary" "$pkg"
+            for target in $targets; do
+                found=1
+                echo "fuzzing $pkg $target for $fuzztime"
+                before=$(crashers "$dir/testdata/fuzz/$target")
+                ok=0
+                for attempt in 1 2; do
+                    if ${LIMEN_BIN:-limen} guard -memory "$memory" -dir "$dir" -- \
+                        "$binary" -test.paniconexit0 -test.fuzzcachedir="$corpus/$pkg" \
+                        -test.count=1 -test.timeout="${TEST_GO_TIMEOUT:-10m}" -test.parallel="$workers" \
+                        -test.run="^${target}\$" -test.fuzz="^${target}\$" -test.fuzztime="$fuzztime"; then
+                        ok=1
+                        break
+                    fi
+                    after=$(crashers "$dir/testdata/fuzz/$target")
+                    if [ "$after" -gt "$before" ]; then
+                        echo "$target: new crasher written under $dir/testdata/fuzz/$target — commit it as a regression test" >&2
+                        break
+                    fi
+                    echo "$target: exit without a crasher (attempt $attempt) — coordinator shutdown hiccup, retrying" >&2
+                done
+                if [ "$ok" -eq 1 ]; then
+                    echo "PASS: $target"
+                else
+                    fail=1
                 fi
-                after=$(crashers "$dir/testdata/fuzz/$target")
-                if [ "$after" -gt "$before" ]; then
-                    echo "$target: new crasher written under $dir/testdata/fuzz/$target — commit it as a regression test" >&2
-                    break
-                fi
-                echo "$target: exit without a crasher (attempt $attempt) — coordinator shutdown hiccup, retrying" >&2
             done
-            if [ "$ok" -eq 1 ]; then
-                echo "PASS: $target"
-            else
-                fail=1
-            fi
         done
     done
+    cd "$root"
     if [ "$found" -eq 0 ]; then
-        echo "no Fuzz* targets in this module — nothing to fuzz"
+        echo "no Fuzz* targets in this repository — nothing to fuzz"
     fi
     exit "$fail"
 
 # Coverage: per-function summary, an HTML report under .build/coverage/, and an
 # optional minimum gate — export TEST_GO_COVER_MIN := '80' (integer percent)
 # from the root .justfile to enforce a floor; unset or 0 reports without gating.
-cover: (_banner "test go" "cover") _prepare (_go-tool "gotestsum" "gotest.tools/gotestsum")
+#
+# The figure is the root module's, by every test there is of it: its own run,
+# and each test module's run with the root's packages as what is measured
+# (-coverpkg), since a test module's tests are the root's tests kept
+# elsewhere. The profiles are one profile once put end to end under one mode
+# line, a block reached in two runs being read as reached; a test module's
+# own files are left out of it, the report being resolved from the root.
+cover: (_banner "test go" "cover") _prepare (_go-tool "gotestsum" "gotest.tools/gotestsum") _go-work
     #!/usr/bin/env bash
     set -euo pipefail
     export CGO_ENABLED="{{ go_cgo }}"
     dir="$LIMEN_BUILD/coverage"
     mkdir -p "$dir"
-    "$LIMEN_BUILD/tools/gotestsum" -- -count=1 -timeout "${TEST_GO_TIMEOUT:-10m}" -coverprofile="$dir/coverage.out" ./...
+    "$LIMEN_BUILD/tools/gotestsum" {{ gotestsum_counted }} -- -count=1 -timeout "${TEST_GO_TIMEOUT:-10m}" -coverprofile="$dir/coverage.out" ./...
+    for d in internal/*/; do
+        [ -f "${d}go.mod" ] || continue
+        module="${d%/}"
+        echo "→ $module"
+        parent=$(GOWORK=off go list -m)
+        profile="$dir/coverage-${module##*/}.out"
+        (cd -P "$module" && GOWORK={{ go_work }} "$LIMEN_BUILD/tools/gotestsum" {{ gotestsum_counted }} -- -count=1 -timeout "${TEST_GO_TIMEOUT:-10m}" -coverpkg="$parent/..." -coverprofile="$profile" ./...)
+        # grep finds nothing when the run measured nothing of the root.
+        tail -n +2 "$profile" | { grep -v "^$parent/$module/" || true; } >> "$dir/coverage.out"
+    done
     go tool cover -func="$dir/coverage.out"
     go tool cover -html="$dir/coverage.out" -o "$dir/coverage.html"
     echo "HTML report: $dir/coverage.html"

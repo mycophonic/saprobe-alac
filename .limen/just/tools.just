@@ -97,7 +97,7 @@ add pkg version="": (_banner "tools" "add")
     # given goes on, and none given is an error, not a pin with a hole.
     if [ -n "$version" ]; then
         entry=$(printf '%s\n' "$entry" | sed "1s#@[^[:space:]]*##; 1s#\$#@${version}#")
-    elif ! printf '%s\n' "$entry" | head -1 | grep -q '@'; then
+    elif [[ "${entry%%$'\n'*}" != *@* ]]; then
         echo "${pkg} lists no versions (an http package): give one, 'just do tools add ${pkg} <version>'." >&2
         exit 1
     fi
