@@ -115,8 +115,24 @@ runs:
           # built by hermetic's release workflow at this version's tag. The
           # signer is named, with its ref: --repo alone admits any workflow of
           # the repository, at any ref.
-          gh attestation verify "${tmp}/${asset}" --repo forkcloser/hermetic \
-            --signer-workflow "forkcloser/hermetic/.github/workflows/release.yaml@refs/tags/${HERMETIC_VERSION}"
+          # gh builds its Sigstore verifier from a trust root it fetches on
+          # first use, and when that fetch fails it goes on without one and
+          # refuses the bundle with the message below, the cause unprinted.
+          # That refusal alone is retried: any other is the verdict.
+          attempt=0
+          until verdict="$(gh attestation verify "${tmp}/${asset}" --repo forkcloser/hermetic \
+              --signer-workflow "forkcloser/hermetic/.github/workflows/release.yaml@refs/tags/${HERMETIC_VERSION}" 2>&1)"; do
+            printf '%s\n' "${verdict}"
+            attempt=$((attempt + 1))
+            case "${verdict}" in
+              *"public good verifier is not available"*) ;;
+              *) echo "::error::hermetic ${HERMETIC_VERSION}: ${asset} is not attested as its release workflow's build"; exit 1 ;;
+            esac
+            [ "$attempt" -lt 5 ] || { echo "::error::hermetic ${HERMETIC_VERSION}: gh could not build its Sigstore verifier in ${attempt} attempts"; exit 1; }
+            echo "::warning::gh could not build its Sigstore verifier (attempt ${attempt}); verifying again"
+            sleep 3
+          done
+          printf '%s\n' "${verdict}"
           tar -xzf "${tmp}/${asset}" -C "${tmp}" "${bin}"
           # Set aside, not overwritten: on windows the links are hard links
           # and the old file may be held; the install below relinks.

@@ -21,19 +21,20 @@ default: code vet mod licenses nilaway
 # platform-specific files are only analyzed for the GOOS/GOARCH that builds
 # them). Built with the toolchain it analyzes, it cannot skew from it — the
 # reason the prebuilt binary and its lockstep check are gone. Every module
-# (see go_modules_init in lib.just: the root and each command that is one of its
-# own), from inside it, on its own rendered configuration: golangci stops at
-# a nested go.mod, so a module not entered is a module not linted.
+# (see go_modules_init in lib.just: the root, each command that is one of its
+# own and each test module, that one in its workspace, see go_work), from
+# inside it, on its own rendered configuration: golangci stops at a nested
+# go.mod, so a module not entered is a module not linted.
 # The formatter is build-graph-independent and runs once per module. The
 # last step enforces the suppression doctrine (book/linting-go.md,
 # "silencing a finding"): a finding is silenced by its rule, never by its
 # linter.
-code: (_banner "lint go" "go") (_go-tool "golangci-lint" "github.com/golangci/golangci-lint/v2/cmd/golangci-lint") _golangci-config (_per-platform go_modules_init + '; for module in "${modules[@]}"; do [ "$module" = . ] || echo "→ $module"; (cd "$module" && "$LIMEN_BUILD/tools/golangci-lint" run -c ' + golangci_config + ' ./...); done') _suppression-check
+code: (_banner "lint go" "go") (_go-tool "golangci-lint" "github.com/golangci/golangci-lint/v2/cmd/golangci-lint") _golangci-config _go-work (_per-platform go_modules_init + '; for module in "${modules[@]}"; do [ "$module" = . ] || echo "→ $module"; (cd -P "$module" && GOWORK=' + go_work + ' "$LIMEN_BUILD/tools/golangci-lint" run -c ' + golangci_config + ' ./...); done') _suppression-check
     #!/usr/bin/env bash
     set -euo pipefail
-    modules=(.); for d in cmd/*/; do [ -f "${d}go.mod" ] || continue; modules+=("${d%/}"); done
+    modules=(.); for d in cmd/*/ internal/*/; do [ -f "${d}go.mod" ] || continue; modules+=("${d%/}"); done
     for module in "${modules[@]}"; do
-        (cd "$module" && "$LIMEN_BUILD/tools/golangci-lint" fmt --diff -c {{ golangci_config }})
+        (cd -P "$module" && "$LIMEN_BUILD/tools/golangci-lint" fmt --diff -c {{ golangci_config }})
     done
 
 # Polices the shape the book requires (linting-go.md, "silencing a
@@ -108,18 +109,37 @@ _suppression-check:
 # every module (go_modules_init); vet type-checks without an assembler or C
 # toolchain, so each leg is a few seconds. Note `go test` is not a backstop
 # here: the vet subset it runs excludes both analyzers.
-vet: (_banner "lint go" "vet") (_per-platform go_modules_init + '; for module in "${modules[@]}"; do [ "$module" = . ] || echo "→ $module"; go -C "$module" vet -asmdecl -buildtag ./...; done')
+vet: (_banner "lint go" "vet") _go-work (_per-platform go_modules_init + '; for module in "${modules[@]}"; do [ "$module" = . ] || echo "→ $module"; GOWORK=' + go_work + ' go -C "$module" vet -asmdecl -buildtag ./...; done')
 
 # go.mod/go.sum tidiness, for every module (go_modules_init) and for .limen/tools/
 # (the Go-built tools' own module — see _go-tool in lib.just). Fails printing
-# the diff; `just do fix go mod` repairs.
+# the diff; `just do fix go mod` repairs. A test module is tidy with its
+# parent taken from this tree and named nowhere in it (go_tidy_test_module in
+# lib.just): a require of the parent, which a plain `go mod tidy` adds, is
+# part of the diff.
 mod: (_banner "lint go" "mod")
     #!/usr/bin/env bash
     set -euo pipefail
-    modules=(.); for d in cmd/*/; do [ -f "${d}go.mod" ] || continue; modules+=("${d%/}"); done
+    {{ go_tidy_test_module }}
+    modules=(.); for d in cmd/*/ internal/*/; do [ -f "${d}go.mod" ] || continue; modules+=("${d%/}"); done
     for module in "${modules[@]}"; do
         [ "$module" = . ] || echo "→ $module"
-        go -C "$module" mod tidy -diff
+        case "$module" in
+            internal/*)
+                tidy_test_module "$module"
+                tidy="$LIMEN_BUILD/work/${module##*/}/tidy"
+                # No go.sum where the module needs none: an empty one, to compare.
+                sum="$module/go.sum"
+                if [ ! -f "$sum" ]; then sum="$tidy/go.sum.none"; : > "$sum"; fi
+                untidy=0
+                diff -u "$module/go.mod" "$tidy/go.mod" || untidy=1
+                diff -u "$sum" "$tidy/go.sum" || untidy=1
+                [ "$untidy" = 0 ] || exit 1
+                ;;
+            *)
+                go -C "$module" mod tidy -diff
+                ;;
+        esac
     done
     go -C .limen/tools mod tidy -diff
     # The isolated tool modules too (.limen/tools/<name>/go.mod, see _go-tool).
@@ -140,14 +160,14 @@ mod: (_banner "lint go" "mod")
 # has (no per-line directive). Blocking by default; a project carrying a
 # backlog sets nilaway.blocking: false in its overlay and the findings print
 # without failing the lane.
-nilaway: (_banner "lint go" "nilaway") (_go-tool "nilaway" "go.uber.org/nilaway/cmd/nilaway")
+nilaway: (_banner "lint go" "nilaway") (_go-tool "nilaway" "go.uber.org/nilaway/cmd/nilaway") _go-work
     #!/usr/bin/env bash
     set -euo pipefail
     verdict=0
     # Every module (go_modules_init), each with the flags and the mode of its own
     # overlay; the platform loop of _per-platform, inline: a leg's failure
     # must not stop the others, and the verdict depends on the mode.
-    modules=(.); for d in cmd/*/; do [ -f "${d}go.mod" ] || continue; modules+=("${d%/}"); done
+    modules=(.); for d in cmd/*/ internal/*/; do [ -f "${d}go.mod" ] || continue; modules+=("${d%/}"); done
     for module in "${modules[@]}"; do
         flags=$(${LIMEN_LINT_GO_BIN:-limen-lint-go} -C "$module" flags nilaway)
         mode=$(${LIMEN_LINT_GO_BIN:-limen-lint-go} -C "$module" mode nilaway)
@@ -157,13 +177,13 @@ nilaway: (_banner "lint go" "nilaway") (_go-tool "nilaway" "go.uber.org/nilaway/
             echo "CGO_ENABLED=1: cross-platform runs are impossible (foreign-platform package" >&2
             echo "loading needs that platform's C toolchain) — native platform only." >&2
             # shellcheck disable=SC2086 # the flags are a list by contract
-            (cd "$module" && "$LIMEN_BUILD/tools/nilaway" $flags ./...) || fail=1
+            (cd -P "$module" && GOWORK={{ go_work }} "$LIMEN_BUILD/tools/nilaway" $flags ./...) || fail=1
         else
             platforms=(darwin/arm64 linux/amd64 linux/arm64 windows/amd64 windows/arm64)
             for platform in "${platforms[@]}"; do
                 echo "→ GOOS=${platform%/*} GOARCH=${platform#*/}"
                 # shellcheck disable=SC2086 # the flags are a list by contract
-                (cd "$module" && CGO_ENABLED=0 GOOS="${platform%/*}" GOARCH="${platform#*/}" "$LIMEN_BUILD/tools/nilaway" $flags ./...) || fail=1
+                (cd -P "$module" && GOWORK={{ go_work }} CGO_ENABLED=0 GOOS="${platform%/*}" GOARCH="${platform#*/}" "$LIMEN_BUILD/tools/nilaway" $flags ./...) || fail=1
             done
         fi
         if [ "$fail" = 1 ]; then
@@ -191,18 +211,19 @@ nilaway: (_banner "lint go" "nilaway") (_go-tool "nilaway" "go.uber.org/nilaway/
 # The module's own path is ignored by the lane: the lane judges the dependency
 # graph, the repository's own LICENSE is the `license` rule's, and go-licenses
 # classifies a license by its text, so the Closed-source notice limen writes
-# failed every package of such a module.
-licenses: (_banner "lint go" "licenses") (_go-tool "go-licenses" "github.com/forkcloser/go-licenses/cmd/go-licenses") (_per-platform go_modules_init + '; for module in "${modules[@]}"; do [ "$module" = . ] || echo "→ $module"; (cd "$module" && GOROOT="$(go env GOROOT)" "$LIMEN_BUILD/tools/go-licenses" check --include_tests --ignore "$(go list -m)" $(${LIMEN_LINT_GO_BIN:-limen-lint-go} -C . flags licenses) ./...); done')
+# failed every package of such a module. For a test module that path is
+# its parent's, a prefix of its own: the parent is the repository's code too.
+licenses: (_banner "lint go" "licenses") (_go-tool "go-licenses" "github.com/forkcloser/go-licenses/cmd/go-licenses") _go-work (_per-platform go_modules_init + '; for module in "${modules[@]}"; do [ "$module" = . ] || echo "→ $module"; (cd -P "$module" && own="$(case "$module" in (internal/*) GOWORK=off go -C ../.. list -m ;; (*) go list -m ;; esac)" && export GOWORK=' + go_work + ' && GOROOT="$(go env GOROOT)" "$LIMEN_BUILD/tools/go-licenses" check --include_tests --ignore "$own" $(${LIMEN_LINT_GO_BIN:-limen-lint-go} -C . flags licenses) ./...); done')
 
 # Unreachable functions, by whole-program call-graph analysis (deeper than the
 # per-package `unused` linter in golangci). -test keeps library-only repos
 # analyzable (test binaries serve as roots) and stops dead code from hiding
 # behind test-only callers. Informational: native only, not in the default set.
-deadcode: (_banner "lint go" "deadcode") (_go-tool "deadcode" "golang.org/x/tools/cmd/deadcode")
+deadcode: (_banner "lint go" "deadcode") (_go-tool "deadcode" "golang.org/x/tools/cmd/deadcode") _go-work
     #!/usr/bin/env bash
     set -euo pipefail
-    modules=(.); for d in cmd/*/; do [ -f "${d}go.mod" ] || continue; modules+=("${d%/}"); done
+    modules=(.); for d in cmd/*/ internal/*/; do [ -f "${d}go.mod" ] || continue; modules+=("${d%/}"); done
     for module in "${modules[@]}"; do
         [ "$module" = . ] || echo "→ $module"
-        (cd "$module" && "$LIMEN_BUILD/tools/deadcode" -test ./...)
+        (cd -P "$module" && GOWORK={{ go_work }} "$LIMEN_BUILD/tools/deadcode" -test ./...)
     done

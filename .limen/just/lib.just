@@ -60,16 +60,52 @@ _per-platform +cmd:
 
 # The Go modules the Go lanes analyze, built into the array `modules` by this
 # statement: the root, then every command that is a module of its own
-# (cmd/<name>/go.mod, the shape build-go.just builds from inside). A tool
-# module under .limen/tools/ is not project code and is not on it. For a
-# command a lane hands _per-platform; a recipe body writes the statement
-# out instead, since the shell lane lints a body with its interpolations
-# opaque and must see the assignment the loop reads.
-go_modules_init := 'modules=(.); for d in cmd/*/; do [ -f "${d}go.mod" ] || continue; modules+=("${d%/}"); done'
+# (cmd/<name>/go.mod, the shape build-go.just builds from inside), then every
+# test module (internal/<name>/go.mod: a module kept apart for the tests of
+# its parent, so that what only the tests import stays out of the parent's
+# go.mod; book/testing-go.md). A tool module under .limen/tools/ is not
+# project code and is not on it. For a command a lane hands _per-platform; a
+# recipe body writes the statement out instead, since the shell lane lints a
+# body with its interpolations opaque and must see the assignment the loop
+# reads.
+go_modules_init := 'modules=(.); for d in cmd/*/ internal/*/; do [ -f "${d}go.mod" ] || continue; modules+=("${d%/}"); done'
 
 # The rendered golangci configuration of the module `$module` names in such a
-# loop: the root's at golangci.yml, as before; a command's beside it by name.
-golangci_config := '"$LIMEN_BUILD/golangci$([ "$module" = . ] || echo "-${module##*/}").yml"'
+# loop: the root's at golangci.yml; another module's beside it, named by its
+# path, so cmd/<name> and internal/<name> never share one.
+golangci_config := '"$LIMEN_BUILD/golangci$([ "$module" = . ] || echo "-${module//\//-}").yml"'
+
+# GOWORK for the commands run on the module `$module` names in such a loop. A
+# test module imports its parent and does not require it (a requirement
+# would name a published version, and the tests are of this tree): it builds
+# in a workspace of the root and itself, the file _go-work writes. Any other
+# module keeps the value the recipe was started with, an empty one being no
+# value to go.
+go_work := '"$(case "$module" in (internal/*) echo "$LIMEN_BUILD/work/${module##*/}/go.work" ;; (*) echo "${GOWORK-}" ;; esac)"'
+
+# `tidy_test_module <module>` leaves under $LIMEN_BUILD/work/<name>/tidy the
+# go.mod and go.sum a test module should have: what `go mod tidy` writes with
+# the parent supplied from this tree, less the parent. tidy does not read a
+# workspace, so alone it would add the parent at whatever version is
+# published; the parent is given to it by a replace in a copy of go.mod
+# (-modfile), which never reaches the tracked file. Injected as a just
+# variable: module recipes cannot share shell functions.
+go_tidy_test_module := '''
+    tidy_test_module() {
+        local module="$1" out parent
+        out="$LIMEN_BUILD/work/${module##*/}/tidy"
+        parent=$(GOWORK=off go list -m)
+        rm -rf "$out"
+        mkdir -p "$out"
+        cp "$module/go.mod" "$out/go.mod"
+        if [ -f "$module/go.sum" ]; then cp "$module/go.sum" "$out/go.sum"; fi
+        GOWORK=off go -C "$module" mod edit -modfile="$out/go.mod" -replace="$parent=../.."
+        GOWORK=off go -C "$module" mod tidy -modfile="$out/go.mod"
+        GOWORK=off go -C "$module" mod edit -modfile="$out/go.mod" -dropreplace="$parent" -droprequire="$parent"
+        # tidy writes no go.sum for a module that needs none.
+        [ -f "$out/go.sum" ] || : > "$out/go.sum"
+    }
+'''
 
 # The native build of one .limen/tools/go.mod tool into .build/tools/, shared by
 # _go-tool and the tools recipes (`{{ go_tool_build }} <pkg>`). GOOS/GOARCH
@@ -195,7 +231,34 @@ _golangci-config:
     # One configuration per module: the baseline with that module's own
     # .lint-go.yaml, so a command that is a module of its own carries its
     # own carve-outs.
-    modules=(.); for d in cmd/*/; do [ -f "${d}go.mod" ] || continue; modules+=("${d%/}"); done
+    modules=(.); for d in cmd/*/ internal/*/; do [ -f "${d}go.mod" ] || continue; modules+=("${d%/}"); done
     for module in "${modules[@]}"; do
         ${LIMEN_LINT_GO_BIN:-limen-lint-go} -C "$module" render -o {{ golangci_config }}
+    done
+
+# The workspace of each test module (see go_work): the root and the module,
+# written with the absolute paths `go work init` is given, so the file reads
+# the same from anywhere. Made aside and moved into place: `go work init`
+# refuses a file that exists, and two lanes may run at once. A project recipe
+# that builds in a test module depends on a lane's copy of this recipe
+# (`do::test::go::_go-work`) and sets GOWORK to the same path.
+#
+# The paths are the physical ones, and a command is run on a test module
+# from its physical directory (`cd -P`, or `go -C`): go matches the
+# directory it stands in against the workspace's by name, and a checkout
+# reached through a symbolic link has two names, the one in PWD and the one
+# the system gives a process that changed directory itself.
+_go-work:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cd -P .
+    for d in internal/*/; do
+        [ -f "${d}go.mod" ] || continue
+        root=$(GOWORK=off go list -m -f '{{{{.Dir}}')
+        work="$LIMEN_BUILD/work/$(basename "$d")"
+        mkdir -p "$work"
+        aside=$(mktemp -d "$work/init.XXXXXX")
+        (cd "$aside" && GOWORK=off go work init "$root" "$root/${d%/}")
+        mv -f "$aside/go.work" "$work/go.work"
+        rmdir "$aside"
     done

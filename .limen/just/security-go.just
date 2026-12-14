@@ -16,7 +16,8 @@ default: vuln
 # vulnerability database (fetched once, see _vulndb in lib.just), once per
 # supported platform (see _per-platform in lib.just: call paths and
 # dependencies differ by platform) and for every module the lint lanes enter
-# (go_modules_init: the root and each command that is a module of its own),
+# (go_modules_init: the root, each command that is a module of its own and
+# each test module, that one in its workspace),
 # since govulncheck stops at a nested go.mod. Reports what a module reaches,
 # not what it merely imports: a finding is a call path to cut or a bump to take. No
 # go.mod at all: says so and passes, so `just do security` is safe in every
@@ -31,4 +32,4 @@ vuln: (_banner "security go" "vuln")
     fi
     just do security go _vuln
 
-_vuln: (_go-tool "govulncheck" "golang.org/x/vuln/cmd/govulncheck") _vulndb (_per-platform go_modules_init + '; for module in "${modules[@]}"; do [ "$module" = . ] || echo "→ $module"; (cd "$module" && "$LIMEN_BUILD/tools/govulncheck" -db "$(cat "$LIMEN_BUILD/vulndb.url")" ./...); done')
+_vuln: (_go-tool "govulncheck" "golang.org/x/vuln/cmd/govulncheck") _vulndb _go-work (_per-platform go_modules_init + '; for module in "${modules[@]}"; do [ "$module" = . ] || echo "→ $module"; (cd -P "$module" && GOWORK=' + go_work + ' "$LIMEN_BUILD/tools/govulncheck" -db "$(cat "$LIMEN_BUILD/vulndb.url")" ./...); done')

@@ -55,8 +55,8 @@ release *args:
     # published as a full release.
     rebuild_tag_re='^v[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$'
     require_version_tag() {
-        if ! printf '%s' "$1" | grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z][0-9A-Za-z.-]*)?$' &&
-            ! printf '%s' "$1" | grep -qE "$rebuild_tag_re"; then
+        if ! grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z][0-9A-Za-z.-]*)?$' <<< "$1" &&
+            ! grep -qE "$rebuild_tag_re" <<< "$1"; then
             echo "'$1' is not a version tag (vX.Y.Z, vX.Y.Z-prerelease, or a fork's rebuild vX.Y.Z.N)." >&2
             exit 2
         fi
@@ -82,7 +82,7 @@ release *args:
             # pipe at its match, git is killed by SIGPIPE under pipefail and a
             # signed tag reads as unsigned.
             object="$(git cat-file tag "refs/tags/$1" 2>/dev/null || true)"
-            if ! printf '%s\n' "$object" | grep -qE '^-----BEGIN [A-Z0-9]+ SIGNATURE-----'; then
+            if ! grep -qE '^-----BEGIN [A-Z0-9]+ SIGNATURE-----' <<< "$object"; then
                 echo "tag $1 is on HEAD but is not a signed tag — refusing to reuse it." >&2
                 echo "delete it and let the release create a fresh signed tag: git tag -d $1" >&2
                 exit 1
@@ -176,7 +176,7 @@ release *args:
             # the two are made here first, on the tag this run was pushed for.
             opts=()
             tag="${GITHUB_REF_NAME:-}"
-            if printf '%s' "$tag" | grep -qE "$rebuild_tag_re"; then
+            if grep -qE "$rebuild_tag_re" <<< "$tag"; then
                 require_clean
                 if ! git describe --exact-match --tags --match "$tag" HEAD >/dev/null 2>&1; then
                     echo "$tag is not on HEAD — this lane releases the tag its run was pushed for." >&2

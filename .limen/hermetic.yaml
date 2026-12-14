@@ -23,25 +23,25 @@ packages:
   # The registry entries say why, and how each is verified.
   - name: uutils/coreutils@0.12.0
     registry: local
-  - name: git-for-windows/git@v2.56.1.windows.1
+  - name: git-for-windows/git@v2.56.1.windows.2
     registry: local
   # --- binary-release tools (standard registry, aqua-verified) ---
   # Not here: golang/go. The Go toolchain is each repository's own pin, in its
   # .hermetic/hermetic.yaml above the import (seeded once by `limen fix`, Renovate's
   # afterwards): a standard-library fix must not wait for a limen release.
   - name: casey/just@1.59.0
-  - name: koalaman/shellcheck@v0.11.0
+  - name: koalaman/shellcheck@v0.12.0
   - name: lycheeverse/lychee@lychee-v0.24.2
-  - name: goreleaser/goreleaser@v2.20.3
+  - name: goreleaser/goreleaser@v2.20.6
   - name: sigstore/cosign@v3.1.6
   # The SBOM generator the release lane runs over every archive (book/releasing.md).
   - name: anchore/syft@v1.57.2
   - name: jqlang/jq@jq-1.8.2
-  - name: cli/cli@v2.106.0
+  - name: cli/cli@v2.106.1
   # --- spec tooling (local registry; see .limen/hermetic-registry.yaml) ---
-  - name: quint-co/quint@v0.34.0
+  - name: quint-co/quint@v0.35.0
     registry: local
-  - name: packcloser/curl@v8.23.0.4
+  - name: packcloser/curl@v8.23.0.5
     registry: local
   # tar, gtar, xz, gzip, zstd, zip and unzip, one pure-Go build on every
   # platform, so a build script unpacks and packs with the same program

@@ -646,9 +646,9 @@ packages:
   # release workflow — a plain checksum pin would discard the guarantee this
   # build exists to give. The binary sits in a versioned directory inside the
   # archive; on windows it is curl.exe. No darwin/amd64: Intel Mac support was
-  # dropped upstream. The releases before v8.23.0.4 were cut under
-  # forkcloser/curl and verify nowhere since the repository moved: GitHub
-  # answers a repository-scoped attestation lookup with 404 after a transfer.
+  # dropped upstream. The signer is limen's release lane, which builds every
+  # release from v8.23.0.5 on: an earlier one was signed by a workflow of the
+  # repository's own, or under forkcloser/curl, and does not verify here.
   - type: github_release
     repo_owner: packcloser
     repo_name: curl
@@ -668,7 +668,7 @@ packages:
       asset: checksums.txt
       algorithm: sha256
     github_artifact_attestations:
-      signer_workflow: packcloser/curl/.github/workflows/release.yaml
+      signer_workflow: farcloser/limen/.github/workflows/limen-release-matrix.yaml
     supported_envs:
       - darwin/arm64
       - linux
