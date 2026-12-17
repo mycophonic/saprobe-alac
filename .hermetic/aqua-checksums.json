@@ -66,53 +66,53 @@
       "algorithm": "sha256"
     },
     {
-      "id": "github_release/github.com/cli/cli/v2.106.1/gh_2.106.1_linux_amd64.tar.gz",
-      "checksum": "1BBAB1A7006C882DCFB729EA48DD592958B0A681B38DA26692018F941955266D",
+      "id": "github_release/github.com/cli/cli/v2.107.0/gh_2.107.0_linux_amd64.tar.gz",
+      "checksum": "3FF57EE1D323CF8CCB836F8FA4E59B9490AEC0EBF596478E90F2DDD796BBB270",
       "algorithm": "sha256"
     },
     {
-      "id": "github_release/github.com/cli/cli/v2.106.1/gh_2.106.1_linux_arm64.tar.gz",
-      "checksum": "B661012CB007E5BB27DDC95946C1A4280D266F93AF0C99CAE7623B7480B72024",
+      "id": "github_release/github.com/cli/cli/v2.107.0/gh_2.107.0_linux_arm64.tar.gz",
+      "checksum": "2AA49071B5CC4665AE6F3AF7D513F874FA9A648DAF0AA4107F0630444FFBCA1F",
       "algorithm": "sha256"
     },
     {
-      "id": "github_release/github.com/cli/cli/v2.106.1/gh_2.106.1_macOS_arm64.zip",
-      "checksum": "629E8B6EA3D0E915091E65EF6477515C839885EBA7C188383DC8773702C746D1",
+      "id": "github_release/github.com/cli/cli/v2.107.0/gh_2.107.0_macOS_arm64.zip",
+      "checksum": "91E143FC21DF77EC3130B7E68711F71075DD6AAE330296F25FC8819A2F574FBE",
       "algorithm": "sha256"
     },
     {
-      "id": "github_release/github.com/cli/cli/v2.106.1/gh_2.106.1_windows_amd64.zip",
-      "checksum": "13A7FFB0AEE8D0A172A6749916DD6D7B6B5013D4C3B08EF0533C6BE769F61425",
+      "id": "github_release/github.com/cli/cli/v2.107.0/gh_2.107.0_windows_amd64.zip",
+      "checksum": "C3614688F33174151507C695FECDCF6CB66455106A6C6BCD765D6B1EF71C2135",
       "algorithm": "sha256"
     },
     {
-      "id": "github_release/github.com/cli/cli/v2.106.1/gh_2.106.1_windows_arm64.zip",
-      "checksum": "B52787C41FE94A0B38B33C703E24214FC74B05181F9F64D3C628E720E6867396",
+      "id": "github_release/github.com/cli/cli/v2.107.0/gh_2.107.0_windows_arm64.zip",
+      "checksum": "1C5EB26BB083AC483871170DFEEFB535803B69A327BBEBEE9B0BAA0CA83B3A20",
       "algorithm": "sha256"
     },
     {
-      "id": "github_release/github.com/farcloser/limen/v0.34.0/limen_0.34.0_darwin_arm64.tar.gz",
-      "checksum": "F331783869E5266147A5CE9AAE995C15A4D184467AFB8B28CEC48FA1D8251568",
+      "id": "github_release/github.com/farcloser/limen/v0.35.0/limen_0.35.0_darwin_arm64.tar.gz",
+      "checksum": "4F23AC8DD43FB04EEF8B9272CD39A6C6980C4A8B2295CB2EB4A3F31577578E1D",
       "algorithm": "sha256"
     },
     {
-      "id": "github_release/github.com/farcloser/limen/v0.34.0/limen_0.34.0_linux_amd64.tar.gz",
-      "checksum": "CB99AD82C9901881C73F135AD420ECBDC2396AB35487AA84502538A93E7D3D18",
+      "id": "github_release/github.com/farcloser/limen/v0.35.0/limen_0.35.0_linux_amd64.tar.gz",
+      "checksum": "1127AD65D9D8F36EDEF370AA7AF7E0DDCBA6E9A795FFFC96DA13821A2C8E9A3C",
       "algorithm": "sha256"
     },
     {
-      "id": "github_release/github.com/farcloser/limen/v0.34.0/limen_0.34.0_linux_arm64.tar.gz",
-      "checksum": "B5F466896D3BC637277DEC45597C772C66523D4CC617A5B1D3D641019BF8FFC5",
+      "id": "github_release/github.com/farcloser/limen/v0.35.0/limen_0.35.0_linux_arm64.tar.gz",
+      "checksum": "4D0CDD4E5F9B76DE6F75963E9965E6D55C974D60155393B4FE55D8DDCC5C0F73",
       "algorithm": "sha256"
     },
     {
-      "id": "github_release/github.com/farcloser/limen/v0.34.0/limen_0.34.0_windows_amd64.tar.gz",
-      "checksum": "9C36C71B672D859B0D6BEDD3F904EB947546F1F55200A19FBDBECA6182277BFD",
+      "id": "github_release/github.com/farcloser/limen/v0.35.0/limen_0.35.0_windows_amd64.tar.gz",
+      "checksum": "3D4D0F995EA26EE4CCEF58FD4B76CC34ABBEC2F5B9D6FDDCE2E38267761BDA9E",
       "algorithm": "sha256"
     },
     {
-      "id": "github_release/github.com/farcloser/limen/v0.34.0/limen_0.34.0_windows_arm64.tar.gz",
-      "checksum": "8BCBF91D7ADD25219921205CF864B7082D4ADAC9B072AE10FE83837F1CE526A0",
+      "id": "github_release/github.com/farcloser/limen/v0.35.0/limen_0.35.0_windows_arm64.tar.gz",
+      "checksum": "9C8FD248FCB391B1A82515609E7075C3EB07D1CD765D4CCCE2DA9EDE300CD079",
       "algorithm": "sha256"
     },
     {
