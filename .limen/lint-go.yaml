@@ -41,11 +41,13 @@ licenses:
   # What go-licenses accepts in the dependency graph; a project's .lint-go.yaml
   # `allowed` replaces the list, its `ignore` names modules to skip. A
   # permissive license is fine on a dependency where it is no choice for a
-  # repository's own LICENSE (BSD-2-Clause, the Unlicense: book/mandatory-files.md).
+  # repository's own LICENSE (BSD-2-Clause, ISC, the Unlicense:
+  # book/mandatory-files.md).
   allowed:
     - Apache-2.0
     - BSD-2-Clause
     - BSD-3-Clause
+    - ISC
     - MIT
     - Unlicense
 

@@ -644,11 +644,15 @@ packages:
   # instead of whatever the machine or runner ships. Verified two ways on
   # install: the committed checksum, and GitHub's artifact attestation for the
   # release workflow — a plain checksum pin would discard the guarantee this
-  # build exists to give. The binary sits in a versioned directory inside the
-  # archive; on windows it is curl.exe. No darwin/amd64: Intel Mac support was
-  # dropped upstream. The signer is limen's release lane, which builds every
-  # release from v8.23.0.5 on: an earlier one was signed by a workflow of the
-  # repository's own, or under forkcloser/curl, and does not verify here.
+  # build exists to give. That attestation holds the archive to the repository
+  # and the lane, not to the tag, so the release is what the checksum is held
+  # to when it is recorded: checksums.txt against the bundle the lane signed,
+  # for this repository at this tag. The binary sits in a versioned directory
+  # inside the archive; on windows it is curl.exe. No darwin/amd64: Intel Mac
+  # support was dropped upstream. The signer is limen's release lane, which
+  # builds every release from v8.23.0.5 on: an earlier one was signed by a
+  # workflow of the repository's own, or under forkcloser/curl, and does not
+  # verify here.
   - type: github_release
     repo_owner: packcloser
     repo_name: curl
@@ -667,6 +671,19 @@ packages:
       type: github_release
       asset: checksums.txt
       algorithm: sha256
+      cosign:
+        bundle:
+          type: github_release
+          asset: checksums.txt.sigstore.json
+        opts:
+          - --certificate-identity-regexp
+          - ^https://github\.com/farcloser/limen/\.github/workflows/limen-release-matrix\.yaml@
+          - --certificate-oidc-issuer
+          - https://token.actions.githubusercontent.com
+          - --certificate-github-workflow-repository
+          - packcloser/curl
+          - --certificate-github-workflow-ref
+          - refs/tags/{{.Version}}
     github_artifact_attestations:
       signer_workflow: farcloser/limen/.github/workflows/limen-release-matrix.yaml
     supported_envs:
@@ -714,3 +731,100 @@ packages:
       - linux/arm64
       - windows/amd64
       - windows/arm64
+  # The reference programs a codec's tests hold it to, built by
+  # packcloser/testbin: one release carries many, each an archive of its own,
+  # so each is a package of its own under the repository's name, and a tool a
+  # test runs is on the hermetic PATH in every lane, the ones that run a
+  # shared recipe alone included. An archive is named for its platform alone,
+  # the same in every release, so the release is what the checksum is held
+  # to: checksums.txt against the bundle limen's release lane signed, for
+  # this repository at this tag, when the checksum is recorded; the lane's
+  # identity names neither, and the attestation checked on install holds the
+  # archive to the repository and the lane, not to the tag. The lane builds
+  # every release from v0.6.0 on: an earlier one was signed by a workflow of
+  # the repository's own and does not verify here. The programs sit in a
+  # directory of the archive's name, .exe on windows.
+  - name: packcloser/testbin/ffmpeg
+    type: github_release
+    repo_owner: packcloser
+    repo_name: testbin
+    description: ffmpeg and ffprobe, reference build for tests (packcloser/testbin)
+    asset: ffmpeg-{{.OS}}-{{.Arch}}.tar.gz
+    format: tar.gz
+    files:
+      - name: ffmpeg
+        src: ffmpeg-{{.OS}}-{{.Arch}}/ffmpeg
+      - name: ffprobe
+        src: ffmpeg-{{.OS}}-{{.Arch}}/ffprobe
+    overrides:
+      - goos: windows
+        files:
+          - name: ffmpeg
+            src: ffmpeg-{{.OS}}-{{.Arch}}/ffmpeg.exe
+          - name: ffprobe
+            src: ffmpeg-{{.OS}}-{{.Arch}}/ffprobe.exe
+    checksum:
+      type: github_release
+      asset: checksums.txt
+      algorithm: sha256
+      cosign:
+        bundle:
+          type: github_release
+          asset: checksums.txt.sigstore.json
+        opts:
+          - --certificate-identity-regexp
+          - ^https://github\.com/farcloser/limen/\.github/workflows/limen-release-matrix\.yaml@
+          - --certificate-oidc-issuer
+          - https://token.actions.githubusercontent.com
+          - --certificate-github-workflow-repository
+          - packcloser/testbin
+          - --certificate-github-workflow-ref
+          - refs/tags/{{.Version}}
+    github_artifact_attestations:
+      signer_workflow: farcloser/limen/.github/workflows/limen-release-matrix.yaml
+    supported_envs:
+      - darwin/arm64
+      - linux
+      - windows
+  - name: packcloser/testbin/flac
+    type: github_release
+    repo_owner: packcloser
+    repo_name: testbin
+    description: flac and metaflac, reference build for tests (packcloser/testbin)
+    asset: flac-{{.OS}}-{{.Arch}}.tar.gz
+    format: tar.gz
+    files:
+      - name: flac
+        src: flac-{{.OS}}-{{.Arch}}/flac
+      - name: metaflac
+        src: flac-{{.OS}}-{{.Arch}}/metaflac
+    overrides:
+      - goos: windows
+        files:
+          - name: flac
+            src: flac-{{.OS}}-{{.Arch}}/flac.exe
+          - name: metaflac
+            src: flac-{{.OS}}-{{.Arch}}/metaflac.exe
+    checksum:
+      type: github_release
+      asset: checksums.txt
+      algorithm: sha256
+      cosign:
+        bundle:
+          type: github_release
+          asset: checksums.txt.sigstore.json
+        opts:
+          - --certificate-identity-regexp
+          - ^https://github\.com/farcloser/limen/\.github/workflows/limen-release-matrix\.yaml@
+          - --certificate-oidc-issuer
+          - https://token.actions.githubusercontent.com
+          - --certificate-github-workflow-repository
+          - packcloser/testbin
+          - --certificate-github-workflow-ref
+          - refs/tags/{{.Version}}
+    github_artifact_attestations:
+      signer_workflow: farcloser/limen/.github/workflows/limen-release-matrix.yaml
+    supported_envs:
+      - darwin/arm64
+      - linux
+      - windows
