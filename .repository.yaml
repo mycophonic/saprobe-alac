@@ -1,0 +1,11 @@
+description: "Pure Go ALAC streaming decoder, ported from Apple's C implementation: seekable, no dependency, no unsafe, 16 to 32 bits, up to 8 channels, from M4A/MP4"
+topics:
+  - alac
+  - apple-lossless
+  - audio
+  - codec
+  - decoder
+  - go
+  - golang
+  - pure-go
+  - streaming
