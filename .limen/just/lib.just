@@ -140,7 +140,7 @@ rust_env := '''
     fi
     if [ ! -x "$LIMEN_BUILD/cargo/bin/cargo" ] && [ ! -x "$LIMEN_BUILD/cargo/bin/cargo.exe" ]; then
         if ! command -v rustup-init >/dev/null 2>&1; then
-            echo "rustup-init is not on the hermetic PATH: pin rust-lang/rustup in .hermetic/hermetic.yaml (just do tools add local,rust-lang/rustup <version>, book/rust.md)." >&2
+            echo "rustup-init is not on the hermetic PATH: pin rust-lang/rustup in .hermetic/hermetic.yaml (just do tools add rust-lang/rustup <version>, book/rust.md)." >&2
             exit 1
         fi
         # stdout is rustup-init's welcome ("Rust is installed now. Great!", the

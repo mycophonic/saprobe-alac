@@ -36,10 +36,12 @@ links: (_banner "security" "links")
     # Canonical exclusions (and their rationale) live in .limen/lychee.toml; a
     # repository adds its own in a root .lint-links.toml. Both must be passed
     # explicitly — any --config disables lychee's ./lychee.toml auto-discovery —
-    # and lychee merges them, concatenating the exclude lists.
-    args=(--config .limen/lychee.toml)
+    # and lychee merges them, concatenating the exclude lists. By absolute
+    # path: the tree a change starts from is walked with them too, from its
+    # own root (below).
+    args=(--config "$PWD/.limen/lychee.toml")
     if [ -f .lint-links.toml ]; then
-        args+=(--config .lint-links.toml)
+        args+=(--config "$PWD/.lint-links.toml")
     fi
     # github.com answers a page fetched from an Actions runner with 429 past
     # lychee's retries, a commit page first. lychee's token never reaches a
@@ -102,38 +104,98 @@ links: (_banner "security" "links")
             fi
         done <<< "$commits"
     fi
-    # WORKAROUND, lychee through 0.24.2 (lychee-lib/src/retry.rs): a rejected
-    # status is judged retryable only when it is 429, so a 5xx is never
-    # retried whatever max_retries says, and one GitHub 503 blip fails the
-    # lane. Server errors alone get a second pass, re-checked once a minute
-    # later; any other failure is a finding at once. Drop this when lychee
-    # retries 5xx itself.
+    # A failure is a verdict or it is none. A verdict is the host's answer (a
+    # 404, a 410) or a file the tree lacks: a finding at once. A link that got
+    # no answer (a refused or cut connection, a timeout, a 5xx) says the host
+    # was not there that minute, not that the link is dead: lychee retries
+    # none of these but a timeout (through 0.24.2 a rejected status is
+    # retried only when it is 429, lychee-lib/src/retry.rs, and a connection
+    # that fails is final), so they get a second pass here, once, a minute
+    # later. What still gets no answer then is held, except on a change that
+    # does not add the link: given the commit the change starts from
+    # (SECURITY_LINKS_BASE, the pull request's base in CI), a link that
+    # commit's tree holds already is named and let through, since a third
+    # party's outage is not that change's defect; the default branch's own runs are given no
+    # base and hold every link.
     scratch=$(mktemp -d "${TMPDIR:-/tmp}/security-links.XXXXXX")
     trap 'rm -rf "$scratch"' EXIT
     report="$scratch/report.json"
     status=0
     GITHUB_TOKEN="$token" lychee --no-progress "${args[@]}" --format json --output "$report" . || status=$?
-    if [ "$status" = 0 ]; then
+    summary() {
         jq -r '"\(.total) links: \(.successful) ok, \(.excludes) excluded, \(.redirects) redirected"' "$report"
         echo "${checked} github.com commit link(s) asked of the API: $((checked - missing)) ok"
+    }
+    if [ "$status" = 0 ]; then
+        summary
         [ "$missing" = 0 ] || exit 2
         exit 0
     fi
     # 2 is "links failed"; anything else (a config or input error) is final.
     [ "$status" = 2 ] || exit "$status"
     jq -r '(.error_map, .timeout_map) | to_entries[] | .key as $file | .value[]
-        | "[\(.status.code // "timeout")] \(.url) (\($file):\(.span.line // 0)) | \(.status.text)"' "$report"
-    servers=$(jq '[.error_map[][] | select(.status.code != null and .status.code >= 500 and .status.code < 600)] | length' "$report")
+        | "[\(.status.code // "no status")] \(.url) (\($file):\(.span.line // 0)) | \(.status.text)"' "$report"
+    # No answer: a web link with no status, or with a server's own error.
+    no_answer='def no_answer: (.url | test("^https?://")) and (.status.code == null or (.status.code >= 500 and .status.code < 600));'
+    unanswered=$(jq "$no_answer"' [.error_map[][], .timeout_map[][] | select(no_answer)] | length' "$report")
     failures=$(jq '[.error_map[][], .timeout_map[][]] | length' "$report")
-    if [ "$servers" = 0 ] || [ "$servers" != "$failures" ] || [ "$missing" != 0 ]; then
+    if [ "$unanswered" = 0 ] || [ "$unanswered" != "$failures" ] || [ "$missing" != 0 ]; then
         exit 2
     fi
     # The links go back in as a document: a URL given as an input is a page to
     # read links out of, not a link to check.
-    jq -r '[.error_map[][] | .url] | unique[] | "<\(.)>"' "$report" > "$scratch/recheck.md"
-    echo "only server errors, which lychee does not retry: re-checking $(wc -l < "$scratch/recheck.md" | tr -d ' ') link(s) once, in 60s" >&2
+    jq -r '[.error_map[][], .timeout_map[][] | .url] | unique[] | "<\(.)>"' "$report" > "$scratch/recheck.md"
+    echo "no answer from $(wc -l < "$scratch/recheck.md" | tr -d ' ') link(s), no verdict among the failures: asking again once, in 60s" >&2
     sleep 60
-    GITHUB_TOKEN="$token" lychee --no-progress "${args[@]}" "$scratch/recheck.md"
+    again="$scratch/again.json"
+    status=0
+    GITHUB_TOKEN="$token" lychee --no-progress "${args[@]}" --format json --output "$again" "$scratch/recheck.md" || status=$?
+    if [ "$status" = 0 ]; then
+        summary
+        exit 0
+    fi
+    [ "$status" = 2 ] || exit "$status"
+    # The links the change adds: those lychee reads out of this tree and not
+    # out of the base's, both walked as the check walks (these configs, the
+    # same extractor, every file whole). Never out of the added lines alone:
+    # a line without its neighbours is another document (an item nested at
+    # four spaces is a code block, a reference's definition has no use). The
+    # base's tree is walked from its own root, where an exclude_path anchored
+    # at ./ matches as it does here; by its absolute path it would not. And
+    # by lychee's own path: the name is a link that reads the pins of the
+    # tree it is called in, there the base's.
+    base=${SECURITY_LINKS_BASE:-}
+    : > "$scratch/added"
+    if [ -n "$base" ]; then
+        if git rev-parse --verify --quiet "${base}^{commit}" > /dev/null 2>&1; then
+            mkdir "$scratch/base"
+            git archive "$base" | tar -x -C "$scratch/base"
+            # A repository, so that the walk reads the tree's ignore files as
+            # it reads the checkout's.
+            git init -q "$scratch/base"
+            lychee --no-progress --dump "${args[@]}" . | LC_ALL=C sort -u > "$scratch/now"
+            pinned=$(hermetic which lychee)
+            (cd "$scratch/base" && "$pinned" --no-progress --dump "${args[@]}" .) | LC_ALL=C sort -u > "$scratch/then"
+            LC_ALL=C comm -23 "$scratch/now" "$scratch/then" > "$scratch/added"
+        else
+            echo "SECURITY_LINKS_BASE=${base} is no commit of this checkout: every link is held." >&2
+            base=""
+        fi
+    fi
+    held=0
+    verdicts=$(jq -r "$no_answer"' .error_map[][], .timeout_map[][]
+        | [(if no_answer then "none" else "verdict" end), .url, "[\(.status.code // "no status")] \(.status.text)"] | @tsv' "$again")
+    while IFS=$'\t' read -r kind url text; do
+        [ -n "$url" ] || continue
+        if [ "$kind" = none ] && [ -n "$base" ] && ! grep -qxF -- "$url" "$scratch/added"; then
+            echo "not held: ${url} gave no answer twice, and ${base} holds it already | ${text}" >&2
+            continue
+        fi
+        echo "${url} | ${text}"
+        held=$((held + 1))
+    done <<< "$verdicts"
+    [ "$held" = 0 ] || exit 2
+    summary
 
 # Every Go binary the pins name carries its own copy of the standard library, built
 # by its upstream with whatever Go they used that day: a fixed net/http or
