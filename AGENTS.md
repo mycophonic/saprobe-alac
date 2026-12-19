@@ -165,6 +165,10 @@ chapter; the procedure is limen's `skills/contribute`.
   came about.
 - **Lead with the answer.** Short sentences; no preamble; no narration of your own
   reasoning.
+- **Signal, not noise.** A message, to the human or to another session, says only what its
+  reader needs: a result, a decision to make, or a blocker. No account of the steps taken,
+  no filler, no background. When nothing needs saying, send nothing. A question to the human
+  goes first in the message, on its own.
 - **Correct first; never ask the human for a preference.** The answer is always the correct
   choice, proper architecture and the practice that is best or sets it: make it, state it
   in one line. The human is asked only for what only the human can give: an approval, a

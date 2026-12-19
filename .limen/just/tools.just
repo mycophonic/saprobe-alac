@@ -91,7 +91,22 @@ add pkg version="": (_banner "tools" "add")
         exit 1
     fi
     {{ project_aqua }}
-    entry=$(project_aqua generate "$pkg")   # the entry at the latest version
+    # `generate` looks a bare name up in the standard registry alone; a package
+    # of limen's own registry is asked for as `local,<name>`. Which registry
+    # holds a name is not the caller's to know: the name is looked up here, as
+    # the registry reads it (`name:`, or owner/repo when the entry has none).
+    query=$pkg
+    if awk -v want="$pkg" '
+        function close_entry() { if (seen && (name != "" ? name : owner "/" repo) == want) found = 1; name = owner = repo = "" }
+        /^  - / { close_entry(); seen = 1; sub(/^  - /, "    ") }
+        /^    name:[[:blank:]]/ { name = $2 }
+        /^    repo_owner:[[:blank:]]/ { owner = $2 }
+        /^    repo_name:[[:blank:]]/ { repo = $2 }
+        END { close_entry(); exit !found }
+    ' .limen/hermetic-registry.yaml 2>/dev/null; then
+        query="local,${pkg}"
+    fi
+    entry=$(project_aqua generate "$query")   # the entry at the latest version
     # An http package with no version source (a local-registry entry that reads
     # a static host, rustup say) generates with no version at all: the one
     # given goes on, and none given is an error, not a pin with a hole.

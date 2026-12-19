@@ -12,9 +12,11 @@ hidden = true
 
 # lychee's default retry window spans seconds. Widened for what lychee does
 # retry: timeouts and 429 rate limits. A 5xx is never retried here, whatever
-# these say: lychee judges a rejected status retryable only for 429. The
-# `security links` recipe re-checks server errors once, a minute later, instead.
-# Never accept the codes: a server still erroring after a minute is a finding.
+# these say: lychee judges a rejected status retryable only for 429, and a
+# connection that fails is final. The `security links` recipe asks again
+# once, a minute later, for every link that got no answer. Never accept the
+# codes: a server still erroring after a minute is a finding, held to the
+# change that adds the link and to the default branch's own runs.
 max_retries = 6
 retry_wait_time = 5
 
