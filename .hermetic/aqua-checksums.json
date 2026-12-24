@@ -241,28 +241,28 @@
       "algorithm": "sha256"
     },
     {
-      "id": "github_release/github.com/packcloser/testbin/v0.6.0/ffmpeg-darwin-arm64.tar.gz",
-      "checksum": "995180BB35942E3D291FD125B10DE82D97BB2958E5E5D21936A14E8CCB4D30CC",
+      "id": "github_release/github.com/packcloser/testbin/v0.7.1/ffmpeg-darwin-arm64.tar.gz",
+      "checksum": "71953001E6C6D03BE74B14BF23A2DAB1C064F146CFD7905F3CCDF3E3AADAC332",
       "algorithm": "sha256"
     },
     {
-      "id": "github_release/github.com/packcloser/testbin/v0.6.0/ffmpeg-linux-amd64.tar.gz",
-      "checksum": "45C491D291F8852A5E3C2E8F12A3555F10F334313FFBFE984C2E099A07C80FC1",
+      "id": "github_release/github.com/packcloser/testbin/v0.7.1/ffmpeg-linux-amd64.tar.gz",
+      "checksum": "DC6F5FD2A09E5EBA4174C29A012AEB44125204B252CA96DBFA4AAD8B47899DA2",
       "algorithm": "sha256"
     },
     {
-      "id": "github_release/github.com/packcloser/testbin/v0.6.0/ffmpeg-linux-arm64.tar.gz",
-      "checksum": "EA0B3F4B7ABAF498B057B7561C923E177965864C459A93A572602CF64AAAAB7F",
+      "id": "github_release/github.com/packcloser/testbin/v0.7.1/ffmpeg-linux-arm64.tar.gz",
+      "checksum": "7F40DCE6641B42A87FD2004543F1C6FB33A42A6116DD6B3FFD6735A5D2AE50C2",
       "algorithm": "sha256"
     },
     {
-      "id": "github_release/github.com/packcloser/testbin/v0.6.0/ffmpeg-windows-amd64.tar.gz",
-      "checksum": "9B42215C59523FB742FA56EFF09BC52A534A65DE841A4FF5CF7550C91C71E23B",
+      "id": "github_release/github.com/packcloser/testbin/v0.7.1/ffmpeg-windows-amd64.tar.gz",
+      "checksum": "43A7E1ECD2E458210E38D5B4E4C4CD9D91A88383D2DEE0220A794B8E6E1B17A7",
       "algorithm": "sha256"
     },
     {
-      "id": "github_release/github.com/packcloser/testbin/v0.6.0/ffmpeg-windows-arm64.tar.gz",
-      "checksum": "DCEE5BB757056E4A46CDE99ED28AA3E068D8691278C74B964A245F4B280B8B30",
+      "id": "github_release/github.com/packcloser/testbin/v0.7.1/ffmpeg-windows-arm64.tar.gz",
+      "checksum": "B6C6FB54C6EA9605E08F48AC1B054B8F8A7EB8A4FB5F01784D4E999969EC2DBB",
       "algorithm": "sha256"
     },
     {
