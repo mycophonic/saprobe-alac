@@ -164,6 +164,20 @@ nilaway: (_banner "lint go" "nilaway") (_go-tool "nilaway" "go.uber.org/nilaway/
     #!/usr/bin/env bash
     set -euo pipefail
     verdict=0
+    # A leg's status is the analysis driver's: 3 says findings, which the
+    # module's mode judges; any other says the run reached no verdict (a
+    # package that does not compile, a process that died), which no mode
+    # excuses and no later leg hides.
+    judge() { # judge <module> <platform> <status>
+        case "$3" in
+            0) ;;
+            3) fail=1 ;;
+            *)
+                echo "nilaway: $1, $2: ended with status $3 and no verdict" >&2
+                verdict=1
+                ;;
+        esac
+    }
     # Every module (go_modules_init), each with the flags and the mode of its own
     # overlay; the platform loop of _per-platform, inline: a leg's failure
     # must not stop the others, and the verdict depends on the mode.
@@ -176,14 +190,18 @@ nilaway: (_banner "lint go" "nilaway") (_go-tool "nilaway" "go.uber.org/nilaway/
         if [ "{{ go_cgo }}" = "1" ]; then
             echo "CGO_ENABLED=1: cross-platform runs are impossible (foreign-platform package" >&2
             echo "loading needs that platform's C toolchain) — native platform only." >&2
+            status=0
             # shellcheck disable=SC2086 # the flags are a list by contract
-            (cd -P "$module" && GOWORK={{ go_work }} "$LIMEN_BUILD/tools/nilaway" $flags ./...) || fail=1
+            (cd -P "$module" && GOWORK={{ go_work }} "$LIMEN_BUILD/tools/nilaway" $flags ./...) || status=$?
+            judge "$module" "the native platform" "$status"
         else
             platforms=(darwin/arm64 linux/amd64 linux/arm64 windows/amd64 windows/arm64)
             for platform in "${platforms[@]}"; do
                 echo "→ GOOS=${platform%/*} GOARCH=${platform#*/}"
+                status=0
                 # shellcheck disable=SC2086 # the flags are a list by contract
-                (cd -P "$module" && GOWORK={{ go_work }} CGO_ENABLED=0 GOOS="${platform%/*}" GOARCH="${platform#*/}" "$LIMEN_BUILD/tools/nilaway" $flags ./...) || fail=1
+                (cd -P "$module" && GOWORK={{ go_work }} CGO_ENABLED=0 GOOS="${platform%/*}" GOARCH="${platform#*/}" "$LIMEN_BUILD/tools/nilaway" $flags ./...) || status=$?
+                judge "$module" "$platform" "$status"
             done
         fi
         if [ "$fail" = 1 ]; then

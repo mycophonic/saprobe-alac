@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   update:
-    uses: farcloser/limen/.github/workflows/limen-update-aqua-checksum.yaml@39e582c33af87abbe5abfc50838a4f280ba301fe # v0.37.0
+    uses: farcloser/limen/.github/workflows/limen-update-aqua-checksum.yaml@008b0ad59f619e7a890d30b38f84dca1ff6a83ca # v0.38.0
     permissions:
       contents: write
       # To approve the pull request's runs on the head the job pushes.

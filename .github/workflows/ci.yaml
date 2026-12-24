@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   limen:
-    uses: farcloser/limen/.github/workflows/limen-verify.yaml@39e582c33af87abbe5abfc50838a4f280ba301fe # v0.37.0
+    uses: farcloser/limen/.github/workflows/limen-verify.yaml@008b0ad59f619e7a890d30b38f84dca1ff6a83ca # v0.38.0
     permissions:
       contents: read
       # A project that needs another runner set passes it here, e.g.
