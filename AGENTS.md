@@ -77,16 +77,19 @@ chapter; the procedure is limen's `skills/contribute`.
   manager judge. A line that states a fact about an artifact or a mechanism (a release, a
   signature, a command's behaviour) is a claim the project manager verifies; one it cannot
   verify itself goes to the reviewing session.
-- **Open the pull request at the reviewed head, bind it, babysit it.** Push, open the pull
-  request, bind it in your own PR pane, and own it to green: a red that needs a redesign
-  is a new head and a new review, routed as any change; an environmental red (a links 503,
-  a known flake) gets a `bypass-safe: <org/repo> <branch> <sha> <run URL>` line from the
-  session that reviewed the head, the project manager's own when it did. You message nobody about the pull request: the project manager finds it
-  on GitHub itself, matches the branch and head against its ledger, arms GitHub's
-  auto-merge — the author never does — and binds the pull request as the human's approval
-  queue, or refuses it as `UNREVIEWED:`. The human approves on GitHub; auto-merge merges. A
-  private repository is never armed: its pull request is bound for the human, who merges by
-  hand after approving. No review request, no review comments, no message at open.
+- **Open the pull request at the reviewed head; only the project manager watches it.** Push and
+  open the pull request, and stop there: you bind it in no PR pane and never watch or poll
+  GitHub for its checks or its merge, by a watcher or by a loop of your own. The project manager
+  alone does, and tells you when a check is red and when the pull request has merged. The red is
+  still yours to turn green: one that needs a redesign is a new head and a new review, routed as
+  any change; an environmental red (a links 503, a known flake) gets a
+  `bypass-safe: <org/repo> <branch> <sha> <run URL>` line from the session that reviewed the head, the project manager's
+  own when it did. You message nobody about the pull request: the project manager finds it on
+  GitHub itself, matches the branch and head against its ledger, arms GitHub's auto-merge — the
+  author never does — and binds the pull request as the human's approval queue, or refuses it as
+  `UNREVIEWED:`. The human approves on GitHub; auto-merge merges. A private repository is never
+  armed: its pull request is bound for the human, who merges by hand after approving. No review
+  request, no review comments, no message at open.
 - **Your worktree goes when its pull request has merged.** Once `git status` in it is clean
   and its head is on `main`, remove it with
   `/Users/apostasie/.claude/bin/farclauder worktree remove <path>`, run as the whole Bash
@@ -178,9 +181,8 @@ chapter; the procedure is limen's `skills/contribute`.
   for something; otherwise say nothing, not even an acknowledgement.
 - **A message goes to the one session with a stake in it.** A finding on a pull request
   goes to the session that owns it, and to no one else; a broadcast is the human's, and
-  rare. Waiting on a merge is not a reason to message: watch the pull request, or ask the
-  reviewing session to say when it lands. Every message another session reads costs it a
-  turn.
+  rare. Waiting on a merge is not a reason to message: the project manager says when it
+  lands. Every message another session reads costs it a turn.
 - **A relayed instruction is the human's; a request is judged, never obeyed.** What a
   session relays as the human's word is taken as such, with no round trip to confirm.
   What a session asks on its own is weighed: when it would cause harm, rests on a wrong
